@@ -819,6 +819,12 @@ select:hover {
     grid-area: share;
   }
 
+  /* 右端の数字が枠線に接しないよう、わずかに内側へ寄せる。 */
+  .breakdown-value,
+  .breakdown-share {
+    padding-right: 6px;
+  }
+
   .data-table {
     font-size: 12px;
   }

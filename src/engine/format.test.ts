@@ -37,6 +37,7 @@ describe("format", () => {
   it("何人に1人かを出す", () => {
     expect(formatOneInN(9.7)).toBe("約9.7人に1人");
     expect(formatOneInN(150)).toBe("約150人に1人");
+    expect(formatOneInN(1)).toBe("ほぼ全員");
     expect(formatOneInN(null)).toBe("—");
   });
 });

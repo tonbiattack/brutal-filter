@@ -123,7 +123,7 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
   ctx.font = `400 20px ${SANS}`;
   ctx.fillStyle = palette.sub;
   ctx.fillText(
-    `母数 ${formatJapaneseCount(estimate.base)}人の ${formatPercentage(estimate.percentage)}` +
+    `母数 ${formatJapaneseCount(estimate.base)}人の${formatPercentage(estimate.percentage)}` +
       `（${formatOneInN(estimate.oneInN)}）`,
     margin,
     figureY + 44,
@@ -139,7 +139,14 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
   const stats = [
     { label: "母数", value: estimate.base },
     { label: "婚姻歴の条件後", value: estimate.maritalCount },
-    { label: conditions.incomeMin > 0 ? `年収${conditions.incomeMin}万円以上の条件後` : "年収の条件後", value: estimate.matched },
+    {
+      label: estimate.incomeApplied
+        ? conditions.incomeMin > 0
+          ? `年収${conditions.incomeMin}万円以上の条件後`
+          : "年収の条件後"
+        : "年収の指定なし",
+      value: estimate.matched,
+    },
   ];
   const columnWidth = contentWidth / 3;
   stats.forEach((stat, index) => {
@@ -180,7 +187,7 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
   ctx.fillStyle = palette.sub;
   ctx.font = `400 13px ${SANS}`;
   ctx.fillText(
-    "出典：令和2年国勢調査 第5表／令和4年就業構造基本調査 第40表・第118表（e-Stat）",
+    "出典：令和2年国勢調査 第5表／令和4年就業構造基本調査 第23表・第1-3表（e-Stat）",
     margin,
     592,
   );

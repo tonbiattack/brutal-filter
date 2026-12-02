@@ -77,20 +77,26 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
       ratio: estimate.base > 0 ? (estimate.maritalCount / estimate.base) * 100 : 0,
       tone: "measured" as const,
     },
-    {
-      key: "income",
-      label: "年収",
-      detail: conditions.incomeMin > 0 ? incomeOptionLabel(conditions.incomeMin) : "指定しない",
-      method: conditions.incomeMin > 0 ? "割合を適用" : "指定なし",
-      value: estimate.matched,
-      ratio: estimate.percentage,
-      tone: "applied" as const,
-    },
+    ...(estimate.incomeApplied
+      ? [
+          {
+            key: "income",
+            label: "年収",
+            detail: incomeOptionLabel(conditions.incomeMin),
+            method: "割合を適用",
+            value: estimate.matched,
+            ratio: estimate.percentage,
+            tone: "applied" as const,
+          },
+        ]
+      : []),
   ];
 
   const incomeSensitivity = sensitivityByIncome(dataset, conditions, INCOME_OPTIONS);
-  const ageSensitivity = sensitivityByAge(dataset, conditions, [-1, 0, 1]);
-  const showUpper = estimate.matchedUpper > estimate.matched * 1.02;
+  const ageSensitivity = sensitivityByAge(dataset, conditions);
+  const showCorrected = estimate.matchedCorrected - estimate.matched > Math.max(1, estimate.matched * 0.005);
+  const showTheoreticalMax =
+    estimate.matchedTheoreticalMax - estimate.matchedCorrected > Math.max(1, estimate.matchedCorrected * 0.005);
 
   return (
     <section className="result" aria-live="polite" aria-atomic="true">
@@ -146,11 +152,24 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
         </p>
       </div>
 
-      {showUpper && (
-        <p className="note">
-          所得「不詳」を按分した上限では {formatJapaneseCount(estimate.matchedUpper)}人（
-          {formatPercentage(estimate.percentageUpper)}）。
-        </p>
+      {(showCorrected || showTheoreticalMax) && (
+        <div className="note">
+          {showCorrected && (
+            <p>
+              所得「不詳」を既知と同じ割合とみなす補正推計では{" "}
+              {formatJapaneseCount(estimate.matchedCorrected)}人（
+              {formatPercentage(estimate.percentageCorrected)}）。
+            </p>
+          )}
+          {showTheoreticalMax && (
+            <p>
+              不詳者全員が条件を満たすとした理論上限は{" "}
+              {formatJapaneseCount(estimate.matchedTheoreticalMax)}人（
+              {formatPercentage(estimate.percentageTheoreticalMax)}）。
+            </p>
+          )}
+          <p className="note-caveat">いずれも信頼区間ではありません。</p>
+        </div>
       )}
 
       <div className="actions">
@@ -222,7 +241,7 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           </thead>
           <tbody>
             {ageSensitivity.map((row) => (
-              <tr key={row.delta} className={row.delta === 0 ? "is-current" : ""}>
+              <tr key={row.key} className={row.key === "base" ? "is-current" : ""}>
                 <th scope="row">{row.label}</th>
                 <td>{formatJapaneseCount(row.matched)}人</td>
                 <td>{formatPercentage(row.percentage)}</td>
@@ -231,7 +250,7 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           </tbody>
         </table>
         <p className="note">
-          「1段階広げる」は上下に5歳階級を1つずつ追加、「狭める」は上下から1つずつ外した場合です。
+          「広げる」は上下に5歳階級を1つずつ追加、「狭める」は上下から1つずつ外した場合です。
         </p>
 
         {estimate.steps.length > 1 && (

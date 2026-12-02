@@ -15,6 +15,11 @@ const base: Conditions = {
   incomeMin: 500,
 };
 
+/** 深いコピーを作り、特定セルだけ壊して欠損・秘匿の伝播を確かめる。 */
+function cloneDataset(): Dataset {
+  return structuredClone(raw);
+}
+
 describe("computeEstimate", () => {
   it("母数は国勢調査の該当セルの合計と一致する", () => {
     const estimate = computeEstimate(raw, base);
@@ -44,10 +49,12 @@ describe("computeEstimate", () => {
     expect(estimate.maritalCount).toBe(estimate.base);
   });
 
-  it("不詳を按分した上限は下限以上になる", () => {
+  it("補正推計と理論上限は下限以上、婚姻歴の人数以下になる", () => {
     const estimate = computeEstimate(raw, base);
-    expect(estimate.matchedUpper).toBeGreaterThanOrEqual(estimate.matched);
-    expect(estimate.percentageUpper).toBeGreaterThanOrEqual(estimate.percentage);
+    expect(estimate.matchedCorrected).toBeGreaterThanOrEqual(estimate.matched);
+    expect(estimate.matchedTheoreticalMax).toBeGreaterThanOrEqual(estimate.matchedCorrected);
+    expect(estimate.matchedTheoreticalMax).toBeLessThanOrEqual(estimate.maritalCount);
+    expect(estimate.percentageTheoreticalMax).toBeLessThanOrEqual(100);
   });
 
   it("年収下限を上げると当てはまる人数は増えない", () => {
@@ -59,10 +66,13 @@ describe("computeEstimate", () => {
     }
   });
 
-  it("年収下限が0でも無業者は条件を満たさないものとして扱う", () => {
+  it("年収「指定なし」は所得・就業状態で絞り込まず、婚姻歴までの人数を返す", () => {
     const estimate = computeEstimate(raw, { ...base, incomeMin: 0 });
-    expect(estimate.matched).toBeLessThan(estimate.maritalCount);
-    expect(estimate.matched).toBeGreaterThan(0);
+    expect(estimate.incomeApplied).toBe(false);
+    expect(estimate.matched).toBe(estimate.maritalCount);
+    expect(estimate.matchedCorrected).toBe(estimate.maritalCount);
+    expect(estimate.matchedTheoreticalMax).toBe(estimate.maritalCount);
+    expect(estimate.methods.some((m) => m.text.includes("所得の推計は行わず"))).toBe(true);
   });
 
   it("当てはまる人が0人のときは「何人に1人」を出さない", () => {
@@ -88,6 +98,65 @@ describe("computeEstimate", () => {
     expect(estimate.oneInN).toBeNull();
   });
 
+  it("所得セルが秘匿（X）なら0人にせず算出不可にする", () => {
+    const broken = cloneDataset();
+    broken.income["13000"].female["04"].never.flags.suppressed = 1;
+    const estimate = computeEstimate(broken, {
+      sex: "female",
+      ageFrom: 3,
+      ageTo: 3,
+      prefecture: "13000",
+      marital: "never",
+      incomeMin: 500,
+    });
+    expect(estimate.unavailableReason).not.toBeNull();
+    expect(estimate.unavailableReason).toContain("秘匿");
+    expect(estimate.matched).toBe(0);
+  });
+
+  it("所得セルが欠測なら0人にせず算出不可にする", () => {
+    const broken = cloneDataset();
+    broken.income["13000"].female["04"].never.flags.missing = 1;
+    const estimate = computeEstimate(broken, {
+      sex: "female",
+      ageFrom: 3,
+      ageTo: 3,
+      prefecture: "13000",
+      marital: "never",
+      incomeMin: 500,
+    });
+    expect(estimate.unavailableReason).toContain("欠測");
+  });
+
+  it("無業者セルが欠けても0人にせず算出不可にする", () => {
+    const broken = cloneDataset();
+    delete (broken.nonEmployed["13000"].female as Record<string, unknown>)["04"];
+    const estimate = computeEstimate(broken, {
+      sex: "female",
+      ageFrom: 3,
+      ageTo: 3,
+      prefecture: "13000",
+      marital: "never",
+      incomeMin: 500,
+    });
+    expect(estimate.unavailableReason).not.toBeNull();
+  });
+
+  it("年収の指定がなければ所得セルが欠けていても母数と婚姻歴は返す", () => {
+    const broken = cloneDataset();
+    delete (broken.income["13000"].female as Record<string, unknown>)["04"];
+    const estimate = computeEstimate(broken, {
+      sex: "female",
+      ageFrom: 3,
+      ageTo: 3,
+      prefecture: "13000",
+      marital: "never",
+      incomeMin: 0,
+    });
+    expect(estimate.unavailableReason).toBeNull();
+    expect(estimate.matched).toBeGreaterThan(0);
+  });
+
   it("全都道府県の母数の合計は全国の母数と一致する", () => {
     const national = computeEstimate(raw, base).base;
     const total = prefectures
@@ -111,21 +180,47 @@ describe("computeEstimate", () => {
     expect(youngest.base).toBeGreaterThan(0);
     expect(oldest.base).toBeGreaterThan(0);
   });
+
+  it("75歳以上は就業構造基本調査の1区分を共通に使う", () => {
+    const a = incomeSplit(raw, "00000", "male", "75_79", "any", 500);
+    const b = incomeSplit(raw, "00000", "male", "85_plus", "any", 500);
+    expect(a.rate).toBeCloseTo(b.rate, 12);
+  });
 });
 
 describe("incomeSplit", () => {
   it("所得不詳は有業者総数から既知の階級の合計を引いた値になる", () => {
-    const split = incomeSplit(raw, "male", "30_34", "never", 500);
-    const known = raw.employed.male["30_34"].never.byClass.reduce((a, b) => a + b, 0);
-    expect(split.unknown).toBeCloseTo(raw.employed.male["30_34"].never.total - known, 6);
+    const split = incomeSplit(raw, "00000", "male", "30_34", "never", 500);
+    const cell = raw.income["00000"].male["04"].never;
+    const known = cell.byClass.reduce((a, b) => a + b, 0);
+    expect(split.unknown).toBeCloseTo(Math.max(0, cell.total - known), 6);
     expect(split.unknown).toBeGreaterThanOrEqual(0);
   });
 
   it("割合の分母には無業者を含む", () => {
-    const split = incomeSplit(raw, "male", "30_34", "never", 500);
+    const split = incomeSplit(raw, "00000", "male", "30_34", "never", 500);
     expect(split.rate).toBeCloseTo(split.atLeast / (split.employedTotal + split.nonEmployed), 12);
-    expect(split.rateUpper).toBeGreaterThanOrEqual(split.rate);
-    expect(split.rateUpper).toBeLessThanOrEqual(1);
+    expect(split.rateCorrected).toBeGreaterThanOrEqual(split.rate);
+    expect(split.rateTheoreticalMax).toBeGreaterThanOrEqual(split.rateCorrected);
+    expect(split.rateTheoreticalMax).toBeLessThanOrEqual(1);
+  });
+
+  it("都道府県ごとに実測の割合が異なる", () => {
+    const tokyo = incomeSplit(raw, "13000", "female", "30_34", "never", 500);
+    const okinawa = incomeSplit(raw, "47000", "female", "30_34", "never", 500);
+    expect(tokyo.rate).toBeGreaterThan(0);
+    expect(okinawa.rate).toBeGreaterThan(0);
+    expect(tokyo.rate).not.toBeCloseTo(okinawa.rate, 6);
+  });
+
+  it("年収上限が高い階級だけを数える", () => {
+    const split = incomeSplit(raw, "00000", "male", "30_34", "never", 1000);
+    const cell = raw.income["00000"].male["04"].never;
+    const expected = cell.byClass
+      .map((value, index) => ({ value, min: raw.meta.incomeClasses[index].min }))
+      .filter((row) => row.min >= 1000)
+      .reduce((sum, row) => sum + row.value, 0);
+    expect(split.atLeast).toBe(expected);
   });
 });
 
@@ -139,16 +234,27 @@ describe("sensitivity", () => {
     }
   });
 
-  it("年齢を広げると当てはまる人数は増える", () => {
-    const rows = sensitivityByAge(raw, base, [-1, 0, 1]);
-    expect(rows[0].matched).toBeLessThan(rows[1].matched);
-    expect(rows[1].matched).toBeLessThan(rows[2].matched);
-    expect(rows[1].delta).toBe(0);
+  it("年齢は平行移動ではなく、上下を対称に広げる・狭める", () => {
+    const rows = sensitivityByAge(raw, base);
+    const narrow = rows.find((row) => row.key === "narrow");
+    const current = rows.find((row) => row.key === "base");
+    const wide = rows.find((row) => row.key === "wide");
+    expect(narrow?.label).toBe("30～34歳");
+    expect(current?.label).toBe("25～39歳");
+    expect(wide?.label).toBe("20～44歳");
+    expect((narrow?.matched ?? 0) < (current?.matched ?? 0)).toBe(true);
+    expect((current?.matched ?? 0) < (wide?.matched ?? 0)).toBe(true);
   });
 
-  it("年齢の端で広げても配列外参照しない", () => {
-    const rows = sensitivityByAge(raw, { ...base, ageFrom: 0, ageTo: 0 }, [-1, 1]);
-    expect(rows).toHaveLength(2);
+  it("年齢の端では広げる／狭めるの両方が消えても破綻しない", () => {
+    const rows = sensitivityByAge(raw, { ...base, ageFrom: 0, ageTo: 0 });
+    expect(rows.map((row) => row.key)).toEqual(["base"]);
     expect(Number.isFinite(rows[0].matched)).toBe(true);
+  });
+
+  it("最年長の年齢でも配列外参照しない", () => {
+    const last = ageClasses.length - 1;
+    const rows = sensitivityByAge(raw, { ...base, ageFrom: last, ageTo: last });
+    expect(rows.map((row) => row.key)).toEqual(["base"]);
   });
 });

@@ -6,22 +6,32 @@
       令和2年国勢調査 人口等基本集計 第5表
       男女，年齢(5歳階級)，配偶関係，世帯の種類別世帯人員
       https://www.e-stat.go.jp/stat-search/file-download?statInfId=000032142480&fileKind=0
-  estat_2022_income_by_marital_age.xlsx
-      令和4年就業構造基本調査 第40表
-      男女，配偶関係，年齢，従業上の地位，所得(主な仕事からの年間収入)，教育別人口（有業者）
-      https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077301&fileKind=0
-  estat_2022_nonworker_by_marital_age.xlsx
-      令和4年就業構造基本調査 第118表
-      男女，配偶関係，年齢，教育，就業希望別人口（無業者）
-      https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077389&fileKind=0
+  estat_2022_income_by_pref.xlsx
+      令和4年就業構造基本調査 地域編 第23表
+      男女，配偶関係，従業上の地位・雇用形態，所得，年齢別人口（有業者）
+      https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077603&fileKind=0
+  estat_2022_nonworker_by_pref.xlsx
+      令和4年就業構造基本調査 地域編 第1-3表
+      男女，配偶関係，就業希望の有無・求職活動の有無，年齢別人口（無業者）
+      https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077223&fileKind=0
 
 出力: src/data/dataset.json
+
+記号の扱い（e-Stat の凡例）:
+  "-"  調査は行ったが事実のないもの（= 0）
+  "X"  秘匿（= 値が不明。0 ではない）
+  "…"  不詳（= 値が不明。0 ではない）
+  空欄  欠測（= 値が不明。0 ではない）
+
+秘匿・不詳・欠測は 0 に丸めず、フラグとして保持し、推計側で
+「算出不可」または「範囲」として扱えるようにする。
 """
 
 from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -31,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "src" / "data" / "dataset.json"
 
-# 15歳以上を5歳階級で扱う（2022年就業構造基本調査の区分に合わせ、90歳以上は85歳以上へ統合）
+# 15歳以上を5歳階級で扱う（国勢調査 第5表の区分。90歳以上は85歳以上へ統合）
 # 第3要素は国勢調査 第5表のデータ列（0始まり）。列10が15～19歳（01_0～4歳が列7）。
 AGE_CLASSES = [
     ("15_19", "15～19歳", [10]),
@@ -51,7 +61,25 @@ AGE_CLASSES = [
     ("85_plus", "85歳以上", [24, 25, 26]),
 ]
 
-# 2022年 第40表の所得階級（01..16）と、その下限（万円）
+# 就業構造基本調査の年齢区分（13区分）。国勢調査の15区分との対応。
+# 75歳以上は1区分にまとまっているため、75_79/80_84/85_plus は同じ割合を使う。
+ESTAT_AGES = [
+    ("01", "15_19", ["15_19"]),
+    ("02", "20_24", ["20_24"]),
+    ("03", "25_29", ["25_29"]),
+    ("04", "30_34", ["30_34"]),
+    ("05", "35_39", ["35_39"]),
+    ("06", "40_44", ["40_44"]),
+    ("07", "45_49", ["45_49"]),
+    ("08", "50_54", ["50_54"]),
+    ("09", "55_59", ["55_59"]),
+    ("10", "60_64", ["60_64"]),
+    ("11", "65_69", ["65_69"]),
+    ("12", "70_74", ["70_74"]),
+    ("13", "75_plus", ["75_79", "80_84", "85_plus"]),
+]
+
+# 2022年 所得階級（01..16）と、その下限（万円）
 INCOME_CLASSES = [
     ("01", "50万円未満", 0, 50),
     ("02", "50～99万円", 50, 100),
@@ -85,8 +113,9 @@ PREFECTURES = [
     ("41000", "佐賀県"), ("42000", "長崎県"), ("43000", "熊本県"), ("44000", "大分県"),
     ("45000", "宮崎県"), ("46000", "鹿児島県"), ("47000", "沖縄県"),
 ]
+PREF_NAME_TO_CODE = {name: code for code, name in PREFECTURES}
 
-SEX_LABELS = {"male": "男性", "female": "女性"}
+SEXES = ("male", "female")
 MARITAL_KEYS = ["any", "never", "married", "widowed", "divorced"]
 CENSUS_MARITAL = {
     "any": "0_総数",
@@ -95,23 +124,53 @@ CENSUS_MARITAL = {
     "widowed": "3_死別",
     "divorced": "4_離別",
 }
-ESTAT_MARITAL = {"any": "0_総数", "never": "1_うち未婚"}
 
-# 就業構造基本調査の年齢コード（01..15）→ 年齢キー
-ESTAT_AGE = {f"{i + 1:02d}": key for i, (key, _label, _cols) in enumerate(AGE_CLASSES)}
+# 就業構造基本調査 第23表の配偶関係は「総数」「うち未婚」の2区分のみ。
+ESTAT_INCOME_MARITAL = {"0_総数": "any", "1_うち未婚": "never"}
+
+# 第1-3表の無業者は「総数」「未婚」「配偶者あり」「死別・離別」の4区分。
+ESTAT_NONWORK_MARITAL = {
+    "0_総数": "any",
+    "1_未婚": "never",
+    "2_配偶者あり": "married",
+    "3_死別・離別": "widowed_divorced",
+}
 
 TOLERANCE = 0.001  # 0.1%
 
 
-def to_int(value) -> int:
-    if value is None or value == "":
-        return 0
-    if isinstance(value, (int, float)):
-        return int(round(value))
-    text = str(value).replace(",", "").strip()
-    if text in {"", "-", "－", "…", "x", "X"}:
-        return 0
-    return int(round(float(text)))
+@dataclass(frozen=True)
+class Cell:
+    """1つの表セルの値と、その値が何を意味するか。"""
+
+    value: int
+    kind: str  # value / zero / missing / suppressed / unknown
+
+
+def parse_cell(raw) -> Cell:
+    """e-Stat の記号を、0 と「不明」を区別して解釈する。"""
+    if raw is None:
+        return Cell(0, "missing")
+    if isinstance(raw, (int, float)):
+        return Cell(int(round(raw)), "value" if raw else "zero")
+    text = str(raw).replace(",", "").strip()
+    if text == "":
+        return Cell(0, "missing")
+    if text in {"-", "－", "—", "‐"}:
+        return Cell(0, "zero")
+    if text.upper() == "X":
+        return Cell(0, "suppressed")
+    if text in {"…", "...", "･･･"}:
+        return Cell(0, "unknown")
+    try:
+        return Cell(int(round(float(text))), "value")
+    except ValueError:
+        raise ValueError(f"unexpected cell value: {raw!r}") from None
+
+
+def _merge(flags: dict[str, int], cell: Cell) -> None:
+    if cell.kind in {"missing", "suppressed", "unknown"}:
+        flags[cell.kind] = flags.get(cell.kind, 0) + 1
 
 
 def load_sheet(path: Path, sheet: str | None = None):
@@ -125,18 +184,17 @@ def build_census() -> dict:
     wb, ws = load_sheet(RAW / "census_5.xlsx")
     rows = ws.iter_rows(min_row=11, values_only=True)
 
-    wanted = {"00000": "全国"}
-    wanted.update({code: name for code, name in PREFECTURES})
-    by_region = {code: {sex: {age: {m: 0 for m in MARITAL_KEYS} for age, _, _ in AGE_CLASSES}
-                        for sex in ("male", "female")} for code in wanted}
+    by_region = {
+        code: {sex: {age: {m: 0 for m in MARITAL_KEYS} for age, _, _ in AGE_CLASSES} for sex in SEXES}
+        for code in ["00000", *(code for code, _ in PREFECTURES)]
+    }
 
     sex_map = {"1_男": "male", "2_女": "female"}
     marital_map = {v: k for k, v in CENSUS_MARITAL.items()}
+    flags: dict[str, int] = {}
 
     for row in rows:
-        # 列: 1 地域識別コード, 2 地域名, 3 男女, 4 配偶関係, 5 階層レベル, 6 世帯の種類, 7-34 データ
-        region_code = row[0]
-        if region_code != "a":
+        if row[0] != "a":
             continue
         if str(row[4]).strip() != "1":
             continue  # 世帯の種類の階層「1」のみ
@@ -151,86 +209,130 @@ def build_census() -> dict:
         if sex is None or marital is None:
             continue
         for age_key, _, cols in AGE_CLASSES:
-            total = sum(to_int(row[c]) for c in cols)
-            by_region[code][sex][age_key][marital] += total
+            for col in cols:
+                cell = parse_cell(row[col])
+                _merge(flags, cell)
+                by_region[code][sex][age_key][marital] += cell.value
     wb.close()
+    if flags:
+        print(f"census: non-numeric cells {flags}", file=sys.stderr)
     return by_region
 
 
-def build_income() -> dict:
-    """性別 × 年齢 × 配偶関係 の有業者数と所得階級別人数（令和4年就業構造基本調査）。"""
-    wb, ws = load_sheet(RAW / "estat_2022_income_by_marital_age.xlsx")
-    result: dict = {}
+def _region_code(raw: str) -> str | None:
+    """'00_全国' / '13_東京都' / '011_札幌市' をデータセットの地域コードへ。"""
+    if not raw or "_" not in raw:
+        return None
+    key, label = raw.split("_", 1)
+    if key == "00" or label == "全国":
+        return "00000"
+    if len(key) == 2:
+        return PREF_NAME_TO_CODE.get(label)
+    return None  # 政令指定都市などは使わない
 
-    income_code_to_index = {code: i for i, (code, *_rest) in enumerate(INCOME_CLASSES)}
+
+def build_income() -> dict:
+    """地域 × 性別 × 年齢(13区分) × 配偶関係 の所得階級別有業者（2022年 第23表）。"""
+    wb, ws = load_sheet(RAW / "estat_2022_income_by_pref.xlsx")
+    income_index = {code: i for i, (code, *_rest) in enumerate(INCOME_CLASSES)}
     sex_map = {"1_男": "male", "2_女": "female"}
+    result: dict = {}
+    flags: dict[str, int] = {}
 
     def blank() -> dict:
-        return {"total": 0, "byClass": [0] * len(INCOME_CLASSES)}
+        return {
+            "total": 0,
+            "byClass": [0] * len(INCOME_CLASSES),
+            "flags": {"missing": 0, "suppressed": 0, "unknown": 0},
+        }
 
     for row in ws.iter_rows(min_row=10, values_only=True):
-        if row[0] is None:
+        # 列: 0 lvl, 1 地域, 2 lvl, 3 男女, 4 lvl, 5 配偶関係, 6 lvl, 7 従業上の地位,
+        #     8 lvl, 9 所得, 10 年齢00_総数, 11-23 年齢01-13
+        if not all(str(row[i]) == "1" for i in (0, 2, 4, 6, 8)):
             continue
-        # 列: 1 地域, 2 地域区分, 3 lvl, 4 男女, 5 lvl, 6 配偶関係, 7 lvl, 8 年齢,
-        #     9 lvl, 10 従業上の地位, 11 lvl, 12 所得階級, 13-27 教育別データ
-        if str(row[1]).strip() != "00_全国":
+        if str(row[7]) != "0_総数":
             continue
+        code = _region_code(str(row[1]))
         sex = sex_map.get(str(row[3]))
-        marital = {v: k for k, v in ESTAT_MARITAL.items()}.get(str(row[5]))
-        if sex is None or marital is None:
+        marital = ESTAT_INCOME_MARITAL.get(str(row[5]))
+        if code is None or sex is None or marital is None:
             continue
-        status = str(row[9])
-        if status != "0_総数":
+        income_raw = str(row[9])
+        income_code = income_raw.split("_")[0]
+        if income_code not in income_index and income_code != "00":
             continue
-        age_key = ESTAT_AGE.get(str(row[7]).split("_")[0])
-        if age_key is None:
-            continue
-        income_raw = str(row[11])
-        value = to_int(row[12])  # 教育「0_総数」列
 
-        cell = result.setdefault(sex, {}).setdefault(age_key, {}).setdefault(marital, {})
-        cell.setdefault("total", blank())
-
-        if income_raw.startswith("00_"):
-            cell["total"]["total"] += value
-        elif income_raw.split("_")[0] in income_code_to_index:
-            idx = income_code_to_index[income_raw.split("_")[0]]
-            cell["total"]["byClass"][idx] += value
+        for age_index, (age_code, _key, _members) in enumerate(ESTAT_AGES):
+            cell = parse_cell(row[11 + age_index])
+            _merge(flags, cell)
+            slot = (
+                result.setdefault(code, {})
+                .setdefault(sex, {})
+                .setdefault(age_code, {})
+                .setdefault(marital, blank())
+            )
+            if income_code == "00":
+                slot["total"] += cell.value
+            else:
+                slot["byClass"][income_index[income_code]] += cell.value
+            if cell.kind != "value" and cell.kind != "zero":
+                slot["flags"][cell.kind] += 1
     wb.close()
+    if flags:
+        print(f"income: non-numeric cells {flags}", file=sys.stderr)
     return result
 
 
 def build_nonworker() -> dict:
-    """性別 × 年齢 × 配偶関係 の無業者数（令和4年就業構造基本調査 第118表）。"""
-    wb, ws = load_sheet(RAW / "estat_2022_nonworker_by_marital_age.xlsx")
-    result: dict = {}
+    """地域 × 性別 × 年齢(13区分) × 配偶関係 の無業者（2022年 第1-3表）。"""
+    wb, ws = load_sheet(RAW / "estat_2022_nonworker_by_pref.xlsx")
     sex_map = {"1_男": "male", "2_女": "female"}
+    result: dict = {}
+    flags: dict[str, int] = {}
 
     for row in ws.iter_rows(min_row=10, values_only=True):
-        if row[0] is None:
+        # 列: 0 lvl, 1 地域, 2 lvl, 3 男女, 4 lvl, 5 配偶関係, 6 lvl, 7 就業希望,
+        #     8 年齢00_総数, 9-23 年齢01-15
+        if not all(str(row[i]) == "1" for i in (0, 2, 4, 6)):
             continue
-        # 列: 1 lvl, 2 地域区分, 3 lvl, 4 男女, 5 lvl, 6 配偶関係, 7 lvl, 8 年齢,
-        #     9 lvl, 10 教育, 11 lvl, 12 就業希望, 13 lvl, 14 前職, 15-18 就業状態別
-        if str(row[1]).strip() != "00_全国":
+        if str(row[7]) != "0_総数":
             continue
+        code = _region_code(str(row[1]))
         sex = sex_map.get(str(row[3]))
-        marital = {v: k for k, v in ESTAT_MARITAL.items()}.get(str(row[5]))
-        if sex is None or marital is None:
+        marital = ESTAT_NONWORK_MARITAL.get(str(row[5]))
+        if code is None or sex is None or marital is None:
             continue
-        if str(row[9]) != "0_総数" or str(row[11]) != "0_総数" or str(row[13]) != "0_総数":
-            continue
-        age_key = ESTAT_AGE.get(str(row[7]).split("_")[0])
-        if age_key is None:
-            continue
-        value = to_int(row[14])  # 就業状態「0_総数」列
-        cell = result.setdefault(sex, {}).setdefault(age_key, {})
-        cell[marital] = cell.get(marital, 0) + value
+        if marital not in {"any", "never"}:
+            continue  # 推計では any/never のみ使う
+
+        for age_index, (age_code, _key, members) in enumerate(ESTAT_AGES):
+            value = 0
+            for member in members:
+                offset = next(i for i, (k, _, _) in enumerate(AGE_CLASSES) if k == member)
+                cell = parse_cell(row[9 + offset])
+                _merge(flags, cell)
+                value += cell.value
+            slot = (
+                result.setdefault(code, {})
+                .setdefault(sex, {})
+                .setdefault(age_code, {})
+                .setdefault(marital, {"count": 0, "flags": {"missing": 0, "suppressed": 0, "unknown": 0}})
+            )
+            slot["count"] += value
     wb.close()
+    if flags:
+        print(f"nonworker: non-numeric cells {flags}", file=sys.stderr)
     return result
 
 
 def main() -> int:
-    for name in ("census_5.xlsx", "estat_2022_income_by_marital_age.xlsx", "estat_2022_nonworker_by_marital_age.xlsx"):
+    required = (
+        "census_5.xlsx",
+        "estat_2022_income_by_pref.xlsx",
+        "estat_2022_nonworker_by_pref.xlsx",
+    )
+    for name in required:
         if not (RAW / name).exists():
             print(f"missing {RAW / name}", file=sys.stderr)
             return 1
@@ -242,63 +344,84 @@ def main() -> int:
     errors: list[str] = []
     warnings: list[str] = []
 
-    # 検証1: 国勢調査の合計が公表総人口と一致するか
+    regions = ["00000", *(code for code, _ in PREFECTURES)]
+    estat_age_codes = [code for code, _, _ in ESTAT_AGES]
+
+    # 検証1: 国勢調査の合計
     national_total = sum(
-        census["00000"][sex][age]["any"]
-        for sex in ("male", "female")
-        for age, _, _ in AGE_CLASSES
-    )
-    population_15plus = sum(
-        census["00000"][sex][age]["any"] for sex in ("male", "female") for age, _, _ in AGE_CLASSES
+        census["00000"][sex][age]["any"] for sex in SEXES for age, _, _ in AGE_CLASSES
     )
     if not (100_000_000 < national_total < 120_000_000):
         errors.append(f"census 15+ total out of range: {national_total}")
 
-    # 検証2: 都道府県の合計と全国の差
     pref_sum = sum(
-        census[code][sex][age]["any"]
-        for code, _ in PREFECTURES
-        for sex in ("male", "female")
-        for age, _, _ in AGE_CLASSES
+        census[code][sex][age]["any"] for code, _ in PREFECTURES for sex in SEXES for age, _, _ in AGE_CLASSES
     )
     if abs(pref_sum - national_total) / max(national_total, 1) > 0.002:
         warnings.append(f"prefecture sum {pref_sum} differs from national {national_total}")
 
-    # 検証3: 所得階級の合計 vs 有業者総数、無業者との整合
-    # 第40表の所得階級は「不詳」を独立行で公表していないため、総数との差を不詳として保持する。
+    # 検証2: 所得表・無業者表の地域合計と全国の差、所得階級合計 vs 総数
+    for table, label in ((income, "income"), (nonworker, "nonworker")):
+        for sex in SEXES:
+            for age_code in estat_age_codes:
+                if nonworker is table and age_code == "13":
+                    pass
+                national = table.get("00000", {}).get(sex, {}).get(age_code, {})
+                for marital in ("any", "never"):
+                    cell = national.get(marital)
+                    if cell is None:
+                        errors.append(f"{label}: missing national {sex}/{age_code}/{marital}")
+                        continue
+                    pref_total = 0
+                    for code, _ in PREFECTURES:
+                        sub = table.get(code, {}).get(sex, {}).get(age_code, {}).get(marital)
+                        pref_total += sub["total"] if label == "income" else sub["count"]
+                    base = cell["total"] if label == "income" else cell["count"]
+                    if base > 0 and abs(pref_total - base) / base > 0.01:
+                        warnings.append(
+                            f"{label}: pref sum {pref_total:,} vs national {base:,} ({sex}/{age_code}/{marital})"
+                        )
+
     max_unknown_share = 0.0
-    for sex in ("male", "female"):
-        for age, _, _ in AGE_CLASSES:
-            for marital in ("any", "never"):
-                cell = income.get(sex, {}).get(age, {}).get(marital, {}).get("total")
-                if not cell or cell["total"] <= 0:
-                    errors.append(f"missing employed total: {sex}/{age}/{marital}")
-                    continue
-                known = sum(cell["byClass"])
-                unknown = cell["total"] - known
-                if unknown < 0:
-                    errors.append(f"income classes exceed total: {sex}/{age}/{marital}")
-                    continue
-                cell["unknown"] = unknown
-                max_unknown_share = max(max_unknown_share, unknown / cell["total"])
-                non_emp = nonworker.get(sex, {}).get(age, {}).get(marital)
-                if non_emp is None:
-                    errors.append(f"missing nonworker: {sex}/{age}/{marital}")
+    for code in regions:
+        for sex in SEXES:
+            for age_code in estat_age_codes:
+                for marital in ("any", "never"):
+                    cell = income.get(code, {}).get(sex, {}).get(age_code, {}).get(marital)
+                    if cell is None:
+                        errors.append(f"income: missing {code}/{sex}/{age_code}/{marital}")
+                        continue
+                    known = sum(cell["byClass"])
+                    excess = known - cell["total"]
+                    # 地域編は100人単位に丸めて公表されるため、階級合計が総数を
+                    # 数百人上回ることがある。丸めの範囲を超える不整合だけを弾く。
+                    if excess > max(500, cell["total"] * 0.005):
+                        errors.append(
+                            f"income: classes exceed total {code}/{sex}/{age_code}/{marital} (+{excess:,})"
+                        )
+                        continue
+                    cell["unknown"] = max(0, cell["total"] - known)
+                    unknown = cell["unknown"]
+                    if cell["total"] > 0:
+                        max_unknown_share = max(max_unknown_share, unknown / cell["total"])
+                    nw = nonworker.get(code, {}).get(sex, {}).get(age_code, {}).get(marital)
+                    if nw is None:
+                        errors.append(f"nonworker: missing {code}/{sex}/{age_code}/{marital}")
 
     if max_unknown_share > 0.30:
         warnings.append(f"所得不詳の割合が最大 {max_unknown_share:.1%} に達する")
 
     if errors:
-        for e in errors:
+        for e in errors[:50]:
             print("ERROR:", e, file=sys.stderr)
+        print(f"... {len(errors)} errors", file=sys.stderr)
         return 1
-    for w in warnings:
-        print("WARN:", w, file=sys.stderr)
 
     dataset = {
         "meta": {
             "generatedAt": date.today().isoformat(),
             "ageClasses": [{"code": c, "label": l} for c, l, _ in AGE_CLASSES],
+            "estatAgeClasses": [{"code": code, "label": label} for code, label, _ in ESTAT_AGES],
             "incomeClasses": [
                 {"code": c, "label": l, "min": lo, "max": hi} for c, l, lo, hi in INCOME_CLASSES
             ],
@@ -325,54 +448,68 @@ def main() -> int:
             },
             {
                 "id": "ess2022income",
-                "name": "令和4年就業構造基本調査 第40表",
+                "name": "令和4年就業構造基本調査 地域編 第23表",
                 "publisher": "総務省統計局",
-                "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077301&fileKind=0",
-                "page": "https://www.e-stat.go.jp/stat-search/files?stat_infid=000040077301",
+                "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077603&fileKind=0",
+                "page": "https://www.e-stat.go.jp/stat-search/files?stat_infid=000040077603",
                 "surveyYear": 2022,
-                "items": "男女、配偶関係、年齢、所得（主な仕事からの年間収入）別人口（有業者）",
+                "items": "男女、配偶関係、従業上の地位、所得（主な仕事からの年間収入）、年齢別人口（有業者）",
             },
             {
                 "id": "ess2022nonworker",
-                "name": "令和4年就業構造基本調査 第118表",
+                "name": "令和4年就業構造基本調査 地域編 第1-3表",
                 "publisher": "総務省統計局",
-                "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077389&fileKind=0",
-                "page": "https://www.e-stat.go.jp/stat-search/files?stat_infid=000040077389",
+                "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077223&fileKind=0",
+                "page": "https://www.e-stat.go.jp/stat-search/files?stat_infid=000040077223",
                 "surveyYear": 2022,
-                "items": "男女、配偶関係、年齢、教育、就業希望別人口（無業者）",
+                "items": "男女、配偶関係、就業希望の有無、年齢別人口（無業者）",
             },
         ],
         "census": {
             code: {
                 sex: {age: {m: census[code][sex][age][m] for m in MARITAL_KEYS} for age, _, _ in AGE_CLASSES}
-                for sex in ("male", "female")
+                for sex in SEXES
             }
-            for code in census
+            for code in regions
         },
-        "employed": {
-            sex: {
-                age: {
-                    m: {
-                        "total": income[sex][age][m]["total"]["total"],
-                        "byClass": income[sex][age][m]["total"]["byClass"],
-                        "unknown": income[sex][age][m]["total"].get("unknown", 0),
+        "income": {
+            code: {
+                sex: {
+                    age_code: {
+                        marital: {
+                            "total": income[code][sex][age_code][marital]["total"],
+                            "byClass": income[code][sex][age_code][marital]["byClass"],
+                            "unknown": income[code][sex][age_code][marital]["unknown"],
+                            "flags": income[code][sex][age_code][marital]["flags"],
+                        }
+                        for marital in ("any", "never")
                     }
-                    for m in ("any", "never")
+                    for age_code in estat_age_codes
                 }
-                for age, _, _ in AGE_CLASSES
+                for sex in SEXES
             }
-            for sex in ("male", "female")
+            for code in regions
         },
         "nonEmployed": {
-            sex: {age: {m: nonworker[sex][age][m] for m in ("any", "never")} for age, _, _ in AGE_CLASSES}
-            for sex in ("male", "female")
+            code: {
+                sex: {
+                    age_code: {
+                        marital: nonworker[code][sex][age_code][marital]
+                        for marital in ("any", "never")
+                    }
+                    for age_code in estat_age_codes
+                }
+                for sex in SEXES
+            }
+            for code in regions
         },
     }
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(dataset, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.1f} KB)")
-    print(f"15歳以上人口（全国・国勢調査2020）: {population_15plus:,}")
+    print(f"15歳以上人口（全国・国勢調査2020）: {national_total:,}")
+    print(f"所得不詳の最大割合: {max_unknown_share:.1%}")
     for w in warnings:
         print("WARN:", w)
     return 0

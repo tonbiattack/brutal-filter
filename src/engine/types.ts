@@ -36,16 +36,30 @@ export interface CensusCell {
   divorced: number;
 }
 
+/** 原表で 0 と「不明」を区別するためのフラグ。 */
+export interface CellFlags {
+  missing: number;
+  suppressed: number;
+  unknown: number;
+}
+
 export interface EmployedCell {
   total: number;
   byClass: number[];
   unknown: number;
+  flags: CellFlags;
+}
+
+export interface NonEmployedCell {
+  count: number;
+  flags: CellFlags;
 }
 
 export interface Dataset {
   meta: {
     generatedAt: string;
     ageClasses: AgeClass[];
+    estatAgeClasses: Option[];
     incomeClasses: IncomeClass[];
     sexes: Option[];
     maritalStatuses: Option[];
@@ -53,8 +67,8 @@ export interface Dataset {
   };
   sources: Source[];
   census: Record<string, Record<Sex, Record<string, CensusCell>>>;
-  employed: Record<Sex, Record<string, Record<"any" | "never", EmployedCell>>>;
-  nonEmployed: Record<Sex, Record<string, Record<"any" | "never", number>>>;
+  income: Record<string, Record<Sex, Record<string, Record<"any" | "never", EmployedCell>>>>;
+  nonEmployed: Record<string, Record<Sex, Record<string, Record<"any" | "never", NonEmployedCell>>>>;
 }
 
 export interface Conditions {
@@ -64,7 +78,7 @@ export interface Conditions {
   ageTo: number;
   prefecture: string;
   marital: Marital;
-  /** 年収の下限（万円）。0 は条件なし。 */
+  /** 年収の下限（万円）。0 は所得条件なし。 */
   incomeMin: number;
 }
 
@@ -78,10 +92,15 @@ export interface AgeStep {
   ageLabel: string;
   base: number;
   maritalCount: number;
+  /** 不詳・無業を「条件を満たさない」とした下限 */
   matched: number;
-  matchedUpper: number;
+  /** 不詳を既知の分布と同じ割合とみなした補正推計 */
+  matchedCorrected: number;
+  /** 不詳者全員が条件を満たすとした理論上限 */
+  matchedTheoreticalMax: number;
   incomeRate: number;
-  incomeRateUpper: number;
+  incomeRateCorrected: number;
+  incomeRateTheoreticalMax: number;
 }
 
 export interface Estimate {
@@ -90,14 +109,21 @@ export interface Estimate {
   prefectureLabel: string;
   base: number;
   maritalCount: number;
+  /** 不詳・無業を条件未達とした下限 */
   matched: number;
-  matchedUpper: number;
+  /** 不詳を同率で按分した補正推計 */
+  matchedCorrected: number;
+  /** 不詳者全員が条件を満たすとした理論上限 */
+  matchedTheoreticalMax: number;
   percentage: number;
-  percentageUpper: number;
+  percentageCorrected: number;
+  percentageTheoreticalMax: number;
   oneInN: number | null;
   steps: AgeStep[];
   incomeLabel: string;
   maritalApproximated: boolean;
+  /** false のとき、所得条件は適用されていない */
+  incomeApplied: boolean;
   unavailableReason: string | null;
   methods: MethodLabel[];
 }

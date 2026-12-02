@@ -36,6 +36,8 @@ export function formatPercentage(value: number): string {
 
 export function formatOneInN(value: number | null): string {
   if (value === null || !Number.isFinite(value) || value <= 0) return "—";
+  // ほぼ全員に当てはまる場合、「約1.0人に1人」は意味をなさない。
+  if (value <= 1.02) return "ほぼ全員";
   if (value >= 1000) return `約${Math.round(value).toLocaleString("ja-JP")}人に1人`;
   if (value >= 10) return `約${Math.round(value)}人に1人`;
   return `約${value.toFixed(1)}人に1人`;

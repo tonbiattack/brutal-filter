@@ -136,7 +136,11 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
             </option>
           ))}
         </select>
-        <p className="field-note">所得不詳・無業の人は条件を満たさないものとして下限を推計します。</p>
+        <p className="field-note">
+          {conditions.incomeMin > 0
+            ? "所得不詳・無業の人は条件を満たさないものとして下限を推計します。"
+            : "所得では絞り込まず、婚姻歴までの人数を返します。"}
+        </p>
       </div>
     </section>
   );
