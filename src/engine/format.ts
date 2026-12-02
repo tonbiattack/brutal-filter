@@ -12,6 +12,23 @@ export function formatApprox(value: number): string {
   return `約${rounded.toLocaleString("ja-JP")}人`;
 }
 
+/** 日本語の万・億区切りで「5万9,361」のように表す。 */
+export function formatJapaneseCount(value: number): string {
+  const n = Math.round(Math.abs(value));
+  const sign = value < 0 ? "-" : "";
+  if (n < 10000) return sign + n.toLocaleString("ja-JP");
+
+  const oku = Math.floor(n / 100_000_000);
+  const man = Math.floor((n % 100_000_000) / 10000);
+  const rest = n % 10000;
+
+  let text = "";
+  if (oku > 0) text += `${oku.toLocaleString("ja-JP")}億`;
+  if (man > 0) text += `${man.toLocaleString("ja-JP")}万`;
+  if (rest > 0) text += rest.toLocaleString("ja-JP");
+  return sign + text;
+}
+
 export function formatPercentage(value: number): string {
   if (value > 0 && value < 0.05) return "0.05%未満";
   return `${value.toFixed(value < 10 ? 2 : 1)}%`;

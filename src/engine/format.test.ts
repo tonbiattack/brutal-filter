@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatApprox, formatCount, formatOneInN, formatPercentage } from "./format";
+import {
+  formatApprox,
+  formatCount,
+  formatJapaneseCount,
+  formatOneInN,
+  formatPercentage,
+} from "./format";
 
 describe("format", () => {
   it("3桁区切りで人数を出す", () => {
@@ -17,6 +23,15 @@ describe("format", () => {
     expect(formatPercentage(3.21)).toBe("3.21%");
     expect(formatPercentage(0.001)).toBe("0.05%未満");
     expect(formatPercentage(0)).toBe("0.00%");
+  });
+
+  it("万・億区切りで読める人数にする", () => {
+    expect(formatJapaneseCount(9999)).toBe("9,999");
+    expect(formatJapaneseCount(10000)).toBe("1万");
+    expect(formatJapaneseCount(59361)).toBe("5万9,361");
+    expect(formatJapaneseCount(2019442)).toBe("201万9,442");
+    expect(formatJapaneseCount(123456789)).toBe("1億2,345万6,789");
+    expect(formatJapaneseCount(0)).toBe("0");
   });
 
   it("何人に1人かを出す", () => {

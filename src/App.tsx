@@ -72,24 +72,25 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div>
-          <p className="brand">BRUTAL FILTER</p>
-          <h1>希望条件に合う人は、日本に何人いるか</h1>
-          <p className="lede">
-            国勢調査と就業構造基本調査から、条件に当てはまる人の数を推計します。
-            数値は人口の推計であって、出会える人数や結婚できる確率ではありません。
-          </p>
-        </div>
+      <header className="masthead">
+        <span className="wordmark">BRUTAL FILTER</span>
         <button
           type="button"
           className="theme-toggle"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           aria-label={theme === "dark" ? "ライトテーマに切り替える" : "ダークテーマに切り替える"}
         >
-          {theme === "dark" ? "☀" : "☾"}
+          {theme === "dark" ? "ライト" : "ダーク"}
         </button>
       </header>
+
+      <section className="intro">
+        <h1>希望条件に合う人は、日本に何人いるか</h1>
+        <p className="lede">
+          国勢調査と就業構造基本調査から、条件に当てはまる人の数を推計します。
+          数値は人口の推計であって、出会える人数や結婚できる確率ではありません。
+        </p>
+      </section>
 
       <main className="layout">
         <FilterPanel
@@ -106,23 +107,38 @@ export function App() {
         />
       </main>
 
-      <section className="panel method" aria-labelledby="method-heading">
+      <section className="method" aria-labelledby="method-heading">
         <h2 id="method-heading">推計の方法と限界</h2>
-        <ol className="method-list">
+        <ol className="notes">
           <li>
-            <strong>母数（実測）</strong>: 令和2年国勢調査 第5表の、性別・5歳階級・都道府県別・配偶関係別人口（15歳以上）。全国は「全国」行、都道府県は該当行を使います。
+            <span>
+              <strong>母数（実測）</strong>
+              令和2年国勢調査 第5表の、性別・5歳階級・都道府県別・配偶関係別人口（15歳以上）。全国は「全国」行、都道府県は該当行を使います。
+            </span>
           </li>
           <li>
-            <strong>婚姻歴（実測）</strong>: 同じ第5表の配偶関係（未婚・有配偶・死別・離別）。「婚姻歴を問わない」は総数です。
+            <span>
+              <strong>婚姻歴（実測）</strong>
+              同じ第5表の配偶関係（未婚・有配偶・死別・離別）。「婚姻歴を問わない」は総数です。
+            </span>
           </li>
           <li>
-            <strong>年収（割合を適用）</strong>: 令和4年就業構造基本調査 第40表の、性別・年齢階級・所得階級別の有業者数から「下限以上」の割合を出し、母数に掛けています。無業者は第118表から分母に加え、所得条件を満たさないものとして扱います。所得不詳は割合の分母から外し、上限推計では按分します。
+            <span>
+              <strong>年収（割合を適用）</strong>
+              令和4年就業構造基本調査 第40表の、性別・年齢階級・所得階級別の有業者数から「下限以上」の割合を出し、母数に掛けています。無業者は第118表から分母に加え、所得条件を満たさないものとして扱います。所得不詳は割合の分母から外し、上限推計では按分します。
+            </span>
           </li>
           <li>
-            <strong>近似している点</strong>: 婚姻歴別の所得分布は公表されていないため、未婚以外（有配偶・死別・離別）は「婚姻歴を問わない」分布で近似しています。都道府県別の所得分布も公表されていないため、全国の割合を一律に適用しています。どちらも画面上で「割合を適用」と表示しています。
+            <span>
+              <strong>近似している点</strong>
+              婚姻歴別の所得分布は公表されていないため、未婚以外（有配偶・死別・離別）は「婚姻歴を問わない」分布で近似しています。都道府県別の所得分布も公表されていないため、全国の割合を一律に適用しています。どちらも「割合を適用」と表示しています。
+            </span>
           </li>
           <li>
-            <strong>恋人の有無</strong>: 性別・年齢・所得の交差で恋人の有無を公表している公的統計がないため、条件として提供していません。無理に推計すると根拠のない数字になるので、算出不可としています。
+            <span>
+              <strong>恋人の有無</strong>
+              性別・年齢・所得の交差で恋人の有無を公表している公的統計がないため、条件として提供していません。無理に推計すると根拠のない数字になるので、算出不可としています。
+            </span>
           </li>
         </ol>
 
@@ -139,21 +155,16 @@ export function App() {
               <span className="source-meta">{source.items}</span>
             </li>
           ))}
-          <li>
-            <span className="source-meta">
-              データ生成: {new Date(dataset.meta.generatedAt).toLocaleString("ja-JP")}
-              （スクリプトで再生成できます。README 参照）
-            </span>
-          </li>
         </ul>
       </section>
 
       <footer className="app-footer">
         <p>
-          本アプリは公的統計を基にした推計ツールです。特定の個人・属性を評価するものではなく、
-          結婚や交際を保証するものでもありません。
+          本アプリは公的統計を基にした推計ツールです。特定の個人・属性を評価するものではなく、結婚や交際を保証するものでもありません。
         </p>
-        <p className="footer-small">MIT License</p>
+        <p className="footer-meta">
+          データ生成 {new Date(dataset.meta.generatedAt).toLocaleDateString("ja-JP")}・MIT License
+        </p>
       </footer>
     </div>
   );

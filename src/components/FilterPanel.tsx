@@ -1,4 +1,10 @@
-import { ageClasses, INCOME_OPTIONS, incomeOptionLabel, maritalStatuses, prefectures } from "../engine/dataset";
+import {
+  ageClasses,
+  INCOME_OPTIONS,
+  incomeOptionLabel,
+  maritalStatuses,
+  prefectures,
+} from "../engine/dataset";
 import type { Conditions, Marital, Sex } from "../engine/types";
 
 interface Props {
@@ -18,15 +24,15 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
   };
 
   return (
-    <section className="panel filters" aria-labelledby="filters-heading">
-      <div className="panel-head">
-        <h2 id="filters-heading">希望条件</h2>
-        <button type="button" className="link-button" onClick={onReset}>
+    <section className="filters" aria-labelledby="filters-heading">
+      <div className="filters-head">
+        <h2 id="filters-heading">条件</h2>
+        <button type="button" className="text-button" onClick={onReset}>
           リセット
         </button>
       </div>
 
-      <fieldset className="field">
+      <fieldset className="field field-sex">
         <legend>相手の性別</legend>
         <div className="segmented" role="radiogroup" aria-label="相手の性別">
           {(
@@ -50,10 +56,12 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
       </fieldset>
 
       <div className="field">
-        <label htmlFor="age-from">年齢</label>
-        <div className="age-range">
+        <span className="field-label" id="age-label">
+          年齢
+        </span>
+        <div className="age-range" role="group" aria-labelledby="age-label">
           <select
-            id="age-from"
+            aria-label="年齢の下限"
             value={conditions.ageFrom}
             onChange={(event) => changeAgeFrom(Number(event.target.value))}
           >
@@ -63,7 +71,9 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
               </option>
             ))}
           </select>
-          <span aria-hidden="true">〜</span>
+          <span className="range-sep" aria-hidden="true">
+            〜
+          </span>
           <select
             aria-label="年齢の上限"
             value={conditions.ageTo}

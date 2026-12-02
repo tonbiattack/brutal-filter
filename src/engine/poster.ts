@@ -1,57 +1,69 @@
-import { formatApprox, formatCount, formatOneInN, formatPercentage } from "./format";
-import type { Estimate } from "./types";
+import {
+  formatJapaneseCount,
+  formatOneInN,
+  formatPercentage,
+} from "./format";
+import type { Estimate, Marital } from "./types";
 
 export type PosterTheme = "dark" | "light";
 
 const PALETTE = {
   dark: {
-    bg: "#101215",
-    panel: "#191d23",
-    text: "#f4f5f7",
-    sub: "#a6adba",
-    accent: "#ff5a5f",
-    bar: "#2b313a",
+    bg: "#0b0c0d",
+    text: "#f2f0ea",
+    sub: "#9aa0a6",
+    rule: "#2a2d31",
+    accent: "#ee5c4e",
+    track: "#22262a",
   },
   light: {
-    bg: "#fbfbfc",
-    panel: "#ffffff",
-    text: "#15181d",
-    sub: "#5c6572",
-    accent: "#e02b35",
-    bar: "#e8eaee",
+    bg: "#f7f4ec",
+    text: "#17140f",
+    sub: "#6a6358",
+    rule: "#d8cfbd",
+    accent: "#a92f26",
+    track: "#e6ddcb",
   },
 } as const;
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + width - radius, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-  ctx.lineTo(x + width, y + height - radius);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  ctx.lineTo(x + radius, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
+const SERIF = "'Noto Serif JP', 'Yu Mincho', 'Hiragino Mincho ProN', serif";
+const SANS =
+  "system-ui, -apple-system, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif";
+
+const MARITAL_WORD: Record<Marital, string> = {
+  any: "",
+  never: "未婚",
+  married: "既婚",
+  widowed: "死別",
+  divorced: "離別",
+};
+
+async function ensureFonts(): Promise<void> {
+  try {
+    await Promise.all([
+      document.fonts.load('600 76px "Noto Serif JP"'),
+      document.fonts.load('500 34px "Noto Serif JP"'),
+      document.fonts.ready,
+    ]);
+  } catch {
+    // フォントが読めない環境では代替フォントで描く
+  }
 }
 
 /**
  * SNS 共有用の PNG を生成してダウンロードする。
  * 外部ライブラリを使わず Canvas に直接描く（依存を増やさないため）。
  */
-export function downloadPoster(estimate: Estimate, theme: PosterTheme): void {
+export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Promise<void> {
   if (estimate.unavailableReason) return;
+  await ensureFonts();
+
   const palette = PALETTE[theme];
   const width = 1200;
   const height = 630;
+  const margin = 64;
+  const contentWidth = width - margin * 2;
+
   const canvas = document.createElement("canvas");
   canvas.width = width * 2;
   canvas.height = height * 2;
@@ -62,62 +74,121 @@ export function downloadPoster(estimate: Estimate, theme: PosterTheme): void {
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, width, height);
 
-  ctx.fillStyle = palette.accent;
-  ctx.font = "700 18px system-ui, -apple-system, 'Segoe UI', sans-serif";
-  ctx.fillText("BRUTAL FILTER", 64, 72);
-
+  // 名乗りと罫線
   ctx.fillStyle = palette.sub;
-  ctx.font = "400 16px system-ui, -apple-system, 'Segoe UI', sans-serif";
-  ctx.fillText("公的統計から、希望条件に当てはまる人の数を推計", 64, 100);
+  ctx.font = `500 12px ${SANS}`;
+  if ("letterSpacing" in ctx) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "4px";
+  }
+  ctx.fillText("BRUTAL FILTER", margin, 62);
+  if ("letterSpacing" in ctx) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "0px";
+  }
+  ctx.strokeStyle = palette.rule;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(margin, 84.5);
+  ctx.lineTo(width - margin, 84.5);
+  ctx.stroke();
+
+  const { conditions } = estimate;
+  const sexWord = conditions.sex === "male" ? "男性" : "女性";
+  const maritalWord = MARITAL_WORD[conditions.marital];
+  const subject =
+    `${estimate.prefectureLabel}の${estimate.ageRangeLabel}` +
+    (maritalWord ? `・${maritalWord}` : "") +
+    `の${sexWord}`;
+  const claimLineOne = `${subject}で、`;
+  const claimLineTwo =
+    conditions.incomeMin > 0
+      ? `年収${conditions.incomeMin}万円以上に当てはまる人は`
+      : "当てはまる人は";
 
   ctx.fillStyle = palette.text;
-  ctx.font = "400 22px system-ui, -apple-system, 'Segoe UI', sans-serif";
-  const conditions = `${estimate.conditions.sex === "male" ? "男性" : "女性"}・${estimate.ageRangeLabel}・${
-    estimate.prefectureLabel
-  }・${estimate.incomeLabel}`;
-  ctx.fillText(conditions, 64, 168);
+  ctx.font = `500 34px ${SERIF}`;
+  ctx.fillText(claimLineOne, margin, 150);
+  ctx.fillText(claimLineTwo, margin, 200);
 
-  ctx.font = "700 96px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  // 数字は一文の続きとして置く（大きな数字＋小さな見出しの型にはしない）
+  const figureY = 312;
+  const number = formatJapaneseCount(estimate.matched);
+  ctx.font = `600 76px ${SERIF}`;
   ctx.fillStyle = palette.accent;
-  ctx.fillText(formatApprox(estimate.matched), 64, 280);
+  ctx.fillText(number, margin, figureY);
+  const numberWidth = ctx.measureText(number).width;
+  ctx.font = `500 30px ${SERIF}`;
+  ctx.fillStyle = palette.sub;
+  ctx.fillText("人。", margin + numberWidth + 4, figureY);
 
-  ctx.font = "500 30px system-ui, -apple-system, 'Segoe UI', sans-serif";
-  ctx.fillStyle = palette.text;
+  ctx.font = `400 20px ${SANS}`;
+  ctx.fillStyle = palette.sub;
   ctx.fillText(
-    `母数 ${formatCount(estimate.base)} 人のうち ${formatPercentage(estimate.percentage)}`,
-    64,
-    330,
+    `母数 ${formatJapaneseCount(estimate.base)}人の ${formatPercentage(estimate.percentage)}` +
+      `（${formatOneInN(estimate.oneInN)}）`,
+    margin,
+    figureY + 44,
   );
-  ctx.fillStyle = palette.sub;
-  ctx.font = "400 24px system-ui, -apple-system, 'Segoe UI', sans-serif";
-  ctx.fillText(formatOneInN(estimate.oneInN), 64, 366);
 
-  // ファネル（母数 → 婚姻歴 → 年収）を横棒で描く
-  const bars: { label: string; value: number }[] = [
+  // 内訳の目盛り
+  ctx.strokeStyle = palette.rule;
+  ctx.beginPath();
+  ctx.moveTo(margin, 408.5);
+  ctx.lineTo(width - margin, 408.5);
+  ctx.stroke();
+
+  const stats = [
     { label: "母数", value: estimate.base },
-    { label: "婚姻歴", value: estimate.maritalCount },
-    { label: "年収条件", value: estimate.matched },
+    { label: "婚姻歴の条件後", value: estimate.maritalCount },
+    { label: conditions.incomeMin > 0 ? `年収${conditions.incomeMin}万円以上の条件後` : "年収の条件後", value: estimate.matched },
   ];
-  const barX = 64;
-  const barW = width - 128;
-  bars.forEach((bar, index) => {
-    const y = 404 + index * 58;
+  const columnWidth = contentWidth / 3;
+  stats.forEach((stat, index) => {
+    const x = margin + columnWidth * index;
     ctx.fillStyle = palette.sub;
-    ctx.font = "500 17px system-ui, -apple-system, 'Segoe UI', sans-serif";
-    ctx.fillText(`${bar.label} ${formatCount(bar.value)}人`, barX, y);
-    ctx.fillStyle = palette.bar;
-    drawRoundedRect(ctx, barX, y + 10, barW, 18, 9);
-    ctx.fill();
-    const ratio = estimate.base > 0 ? Math.min(1, bar.value / estimate.base) : 0;
-    ctx.fillStyle = index === bars.length - 1 ? palette.accent : palette.sub;
-    drawRoundedRect(ctx, barX, y + 10, Math.max(6, barW * ratio), 18, 9);
-    ctx.fill();
+    ctx.font = `400 12px ${SANS}`;
+    ctx.fillText(stat.label, x, 440);
+    ctx.fillStyle = palette.text;
+    ctx.font = `500 26px ${SERIF}`;
+    ctx.fillText(`${formatJapaneseCount(stat.value)}人`, x, 474);
   });
 
+  // 母数に対する割合の帯
+  const trackY = 512;
+  ctx.fillStyle = palette.track;
+  ctx.fillRect(margin, trackY, contentWidth, 3);
+  ctx.fillStyle = palette.accent;
+  ctx.fillRect(
+    margin,
+    trackY,
+    Math.max(contentWidth * Math.min(estimate.percentage, 100) * 0.01, 3),
+    3,
+  );
   ctx.fillStyle = palette.sub;
-  ctx.font = "400 15px system-ui, -apple-system, 'Segoe UI', sans-serif";
-  ctx.fillText("出典: 令和2年国勢調査 / 令和4年就業構造基本調査（e-Stat）", 64, 584);
-  ctx.fillText("推計値です。実際に出会える人数や結婚できる確率ではありません。", 64, 608);
+  ctx.font = `400 12px ${SANS}`;
+  ctx.fillText(`母数に占める割合 ${formatPercentage(estimate.percentage)}`, margin, trackY + 24);
+  ctx.textAlign = "right";
+  ctx.fillText(formatJapaneseCount(estimate.base) + "人", width - margin, trackY + 24);
+  ctx.textAlign = "left";
+
+  // 出典
+  ctx.strokeStyle = palette.rule;
+  ctx.beginPath();
+  ctx.moveTo(margin, 566.5);
+  ctx.lineTo(width - margin, 566.5);
+  ctx.stroke();
+
+  ctx.fillStyle = palette.sub;
+  ctx.font = `400 13px ${SANS}`;
+  ctx.fillText(
+    "出典：令和2年国勢調査 第5表／令和4年就業構造基本調査 第40表・第118表（e-Stat）",
+    margin,
+    592,
+  );
+  ctx.fillText(
+    "推計値です。実際に出会える人数や、結婚できる確率ではありません。",
+    margin,
+    612,
+  );
 
   canvas.toBlob((blob) => {
     if (!blob) return;
