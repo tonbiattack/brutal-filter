@@ -1,9 +1,13 @@
+import { useMemo, useState } from "react";
 import {
   ageClasses,
+  INCOME_MAX_OPTIONS,
   INCOME_OPTIONS,
+  incomeMaxLabel,
   incomeOptionLabel,
-  maritalStatuses,
+  prefectureListLabel,
   prefectures,
+  REGIONS,
 } from "../engine/dataset";
 import type { Conditions, Marital, Sex } from "../engine/types";
 
@@ -13,7 +17,15 @@ interface Props {
   onReset: () => void;
 }
 
+const MARITAL_CHOICES: { value: Marital; label: string }[] = [
+  { value: "never", label: "未婚" },
+  { value: "married", label: "有配偶（既婚）" },
+  { value: "widowed", label: "死別" },
+  { value: "divorced", label: "離別" },
+];
+
 export function FilterPanel({ conditions, onChange, onReset }: Props) {
+  const [query, setQuery] = useState("");
   const update = (patch: Partial<Conditions>) => onChange({ ...conditions, ...patch });
 
   const changeAgeFrom = (index: number) => {
@@ -22,6 +34,54 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
   const changeAgeTo = (index: number) => {
     update({ ageTo: Math.max(index, conditions.ageFrom) });
   };
+
+  const filtered = useMemo(() => {
+    const needle = query.trim();
+    return needle ? prefectures.filter((p) => p.label.includes(needle) || p.code.includes(needle)) : prefectures;
+  }, [query]);
+
+  const togglePrefecture = (code: string) => {
+    if (code === "00000") {
+      update({ prefectures: ["00000"] });
+      return;
+    }
+    const current = conditions.prefectures.filter((c) => c !== "00000");
+    const next = current.includes(code) ? current.filter((c) => c !== code) : [...current, code];
+    update({ prefectures: next.length > 0 ? next : ["00000"] });
+  };
+
+  const applyRegion = (codes: string[]) => {
+    const current = conditions.prefectures.filter((c) => c !== "00000");
+    const allSelected = codes.every((code) => current.includes(code));
+    const next = allSelected
+      ? current.filter((code) => !codes.includes(code))
+      : [...new Set([...current, ...codes])];
+    update({ prefectures: next.length > 0 ? next : ["00000"] });
+  };
+
+  const toggleMarital = (value: Marital) => {
+    if (value === "any") {
+      update({ maritals: ["any"] });
+      return;
+    }
+    const current = conditions.maritals.includes("any") ? [] : conditions.maritals;
+    const next = current.includes(value) ? current.filter((m) => m !== value) : [...current, value];
+    update({ maritals: next.length > 0 ? next : ["any"] });
+  };
+
+  const selectNoSpouse = () => {
+    const next: Marital[] = ["never", "widowed", "divorced"];
+    const current = conditions.maritals.includes("any") ? [] : conditions.maritals;
+    const same = next.length === current.length && next.every((m) => current.includes(m));
+    update({ maritals: same ? ["any"] : next });
+  };
+
+  const incomeApplied = conditions.incomeMin > 0 || conditions.incomeMax > 0;
+  const anyMarital = conditions.maritals.includes("any");
+  const noSpouseSelected =
+    !anyMarital &&
+    ["never", "widowed", "divorced"].every((m) => conditions.maritals.includes(m as Marital)) &&
+    conditions.maritals.length === 3;
 
   return (
     <section className="filters" aria-labelledby="filters-heading">
@@ -88,60 +148,138 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor="prefecture">都道府県</label>
-        <select
-          id="prefecture"
-          value={conditions.prefecture}
-          onChange={(event) => update({ prefecture: event.target.value })}
-        >
-          {prefectures.map((prefecture) => (
-            <option key={prefecture.code} value={prefecture.code}>
-              {prefecture.label}
-            </option>
-          ))}
-        </select>
+      <div className="field field-prefectures">
+        <span className="field-label" id="pref-label">
+          都道府県
+        </span>
+        <div className="pref-summary" aria-live="polite">
+          {prefectureListLabel(conditions.prefectures)}
+        </div>
+        <details className="pref-picker">
+          <summary>都道府県を選ぶ</summary>
+          <div className="pref-quick">
+            <button type="button" className="chip" aria-pressed={conditions.prefectures[0] === "00000"} onClick={() => update({ prefectures: ["00000"] })}>
+              全国
+            </button>
+            {REGIONS.map((region) => {
+              const active = region.codes.every((c) => conditions.prefectures.includes(c));
+              return (
+                <button
+                  key={region.label}
+                  type="button"
+                  className={active ? "chip is-active" : "chip"}
+                  aria-pressed={active}
+                  onClick={() => applyRegion(region.codes)}
+                >
+                  {region.label}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="search"
+            className="pref-search"
+            placeholder="都道府県名で絞り込む"
+            aria-label="都道府県名で絞り込む"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <ul className="pref-list" aria-labelledby="pref-label">
+            {filtered.map((prefecture) => {
+              const checked = conditions.prefectures.includes(prefecture.code);
+              return (
+                <li key={prefecture.code}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => togglePrefecture(prefecture.code)}
+                    />
+                    <span>{prefecture.label}</span>
+                  </label>
+                </li>
+              );
+            })}
+            {filtered.length === 0 && <li className="pref-empty">該当する都道府県がありません。</li>}
+          </ul>
+        </details>
       </div>
 
-      <div className="field">
-        <label htmlFor="marital">婚姻歴</label>
-        <select
-          id="marital"
-          value={conditions.marital}
-          onChange={(event) => update({ marital: event.target.value as Marital })}
-        >
-          {maritalStatuses.map((status) => (
-            <option key={status.code} value={status.code}>
-              {status.label}
-            </option>
+      <fieldset className="field field-marital">
+        <legend>婚姻歴</legend>
+        <label className="check">
+          <input type="checkbox" checked={anyMarital} onChange={() => toggleMarital("any")} />
+          <span>こだわらない（総数）</span>
+        </label>
+        <div className="check-grid">
+          {MARITAL_CHOICES.map((choice) => (
+            <label key={choice.value} className="check">
+              <input
+                type="checkbox"
+                checked={!anyMarital && conditions.maritals.includes(choice.value)}
+                disabled={anyMarital}
+                onChange={() => toggleMarital(choice.value)}
+              />
+              <span>{choice.label}</span>
+            </label>
           ))}
-        </select>
-        {conditions.marital !== "any" && conditions.marital !== "never" && (
+        </div>
+        <button
+          type="button"
+          className={noSpouseSelected ? "chip is-active" : "chip"}
+          aria-pressed={noSpouseSelected}
+          onClick={selectNoSpouse}
+        >
+          配偶者なし（未婚＋死別＋離別）
+        </button>
+        {!anyMarital && conditions.maritals.some((m) => m !== "never" && m !== "any") && (
           <p className="field-note">
             この婚姻歴の所得分布は公表されていないため、年収条件は「婚姻歴を問わない分布」で近似します。
           </p>
         )}
-      </div>
+      </fieldset>
 
-      <div className="field">
-        <label htmlFor="income">年収の下限</label>
-        <select
-          id="income"
-          value={conditions.incomeMin}
-          onChange={(event) => update({ incomeMin: Number(event.target.value) })}
-        >
-          {INCOME_OPTIONS.map((value) => (
-            <option key={value} value={value}>
-              {incomeOptionLabel(value)}
-            </option>
-          ))}
-        </select>
+      <fieldset className="field field-income">
+        <legend>年収</legend>
+        <div className="age-range">
+          <select
+            aria-label="年収の下限"
+            value={conditions.incomeMin}
+            onChange={(event) => {
+              const incomeMin = Number(event.target.value);
+              update({ incomeMin, incomeMax: incomeMin > 0 && incomeMin >= conditions.incomeMax && conditions.incomeMax > 0 ? 0 : conditions.incomeMax });
+            }}
+          >
+            {INCOME_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {incomeOptionLabel(value)}
+              </option>
+            ))}
+          </select>
+          <span className="range-sep" aria-hidden="true">
+            〜
+          </span>
+          <select
+            aria-label="年収の上限"
+            value={conditions.incomeMax}
+            onChange={(event) => {
+              const incomeMax = Number(event.target.value);
+              update({ incomeMax, incomeMin: incomeMax > 0 && conditions.incomeMin >= incomeMax ? 0 : conditions.incomeMin });
+            }}
+          >
+            {INCOME_MAX_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {incomeMaxLabel(value)}
+              </option>
+            ))}
+          </select>
+        </div>
         <p className="field-note">
-          {conditions.incomeMin > 0
+          {incomeApplied
             ? "所得不詳・無業の人は条件を満たさないものとして下限を推計します。"
             : "所得では絞り込まず、婚姻歴までの人数を返します。"}
         </p>
-      </div>
+      </fieldset>
     </section>
   );
 }

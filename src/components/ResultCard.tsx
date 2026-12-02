@@ -1,4 +1,4 @@
-import { INCOME_OPTIONS, incomeOptionLabel } from "../engine/dataset";
+import { incomeOptionLabel, incomeRangeLabel, INCOME_OPTIONS } from "../engine/dataset";
 import { sensitivityByAge, sensitivityByIncome } from "../engine/estimate";
 import {
   formatCount,
@@ -51,13 +51,17 @@ function Unavailable({ reason }: { reason: string | null }) {
 export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, copied }: Props) {
   const { conditions } = estimate;
   const sexWord = conditions.sex === "male" ? "男性" : "女性";
-  const maritalWord = MARITAL_WORD[conditions.marital];
+  const maritalWord = conditions.maritals.includes("any")
+    ? ""
+    : conditions.maritals.map((marital) => MARITAL_WORD[marital]).join("・");
   const subject =
     `${estimate.prefectureLabel}の${estimate.ageRangeLabel}` +
     (maritalWord ? `・${maritalWord}` : "") +
     `の${sexWord}`;
   const incomePhrase =
-    conditions.incomeMin > 0 ? `年収${incomeOptionLabel(conditions.incomeMin)}に` : "";
+    conditions.incomeMin > 0 || conditions.incomeMax > 0
+      ? `年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}に`
+      : "";
   const incomeIncomplete = estimate.incomeUnavailable;
   /** 所得割合を掛けた推計値は100人単位に丸める（原表の丸めに合わせる）。 */
   const estimated = (value: number) =>
@@ -86,7 +90,9 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
     {
       key: "marital",
       label: "婚姻歴",
-      detail: MARITAL_DETAIL[conditions.marital],
+      detail: conditions.maritals.includes("any")
+        ? "こだわらない"
+        : conditions.maritals.map((marital) => MARITAL_DETAIL[marital]).join("・"),
       method: "実測",
       value: estimate.maritalCount,
       ratio: estimate.base > 0 ? (estimate.maritalCount / estimate.base) * 100 : 0,
@@ -98,7 +104,7 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           {
             key: "income",
             label: "年収",
-            detail: incomeOptionLabel(conditions.incomeMin),
+            detail: estimate.incomeLabel,
             method: "割合を適用",
             value: estimate.matched,
             ratio: estimate.percentage,

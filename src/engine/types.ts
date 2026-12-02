@@ -76,10 +76,14 @@ export interface Conditions {
   /** 年齢階級のインデックス（meta.ageClasses に対する開始・終了、両端含む） */
   ageFrom: number;
   ageTo: number;
-  prefecture: string;
-  marital: Marital;
-  /** 年収の下限（万円）。0 は所得条件なし。 */
+  /** 都道府県コードの配列。["00000"] は全国。 */
+  prefectures: string[];
+  /** 婚姻歴の配列。["any"] は婚姻歴を問わない。 */
+  maritals: Marital[];
+  /** 年収の下限（万円）。0 は下限なし。 */
   incomeMin: number;
+  /** 年収の上限（万円）。0 は上限なし。上限は未満（その階級を含まない）。 */
+  incomeMax: number;
 }
 
 export interface MethodLabel {

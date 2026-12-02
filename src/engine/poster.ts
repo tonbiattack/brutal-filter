@@ -1,3 +1,4 @@
+import { incomeRangeLabel } from "./dataset";
 import {
   formatEstimatedCount,
   formatJapaneseCount,
@@ -95,15 +96,17 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
 
   const { conditions } = estimate;
   const sexWord = conditions.sex === "male" ? "男性" : "女性";
-  const maritalWord = MARITAL_WORD[conditions.marital];
+  const maritalWord = conditions.maritals.includes("any")
+    ? ""
+    : conditions.maritals.map((marital) => MARITAL_WORD[marital]).join("・");
   const subject =
     `${estimate.prefectureLabel}の${estimate.ageRangeLabel}` +
     (maritalWord ? `・${maritalWord}` : "") +
     `の${sexWord}`;
   const claimLineOne = `${subject}で、`;
   const claimLineTwo =
-    conditions.incomeMin > 0
-      ? `年収${conditions.incomeMin}万円以上に当てはまる人は`
+    conditions.incomeMin > 0 || conditions.incomeMax > 0
+      ? `年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}に当てはまる人は`
       : "当てはまる人は";
 
   ctx.fillStyle = palette.text;
@@ -144,11 +147,7 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
     { label: "母数", value: formatJapaneseCount(estimate.base) },
     { label: "婚姻歴の条件後", value: formatJapaneseCount(estimate.maritalCount) },
     {
-      label: estimate.incomeApplied
-        ? conditions.incomeMin > 0
-          ? `年収${conditions.incomeMin}万円以上の条件後`
-          : "年収の条件後"
-        : "年収の指定なし",
+      label: estimate.incomeApplied ? `年収${estimate.incomeLabel}の条件後` : "年収の指定なし",
       value: estimate.incomeApplied
         ? formatEstimatedCount(estimate.matched)
         : formatJapaneseCount(estimate.matched),

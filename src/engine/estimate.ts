@@ -1,13 +1,5 @@
-import { ageClasses, incomeClasses, prefectureLabel } from "./dataset";
-import type {
-  AgeStep,
-  Conditions,
-  Dataset,
-  Estimate,
-  IncomeClass,
-  Marital,
-  Sex,
-} from "./types";
+import { ageClasses, incomeClasses, incomeRangeLabel, prefectureListLabel } from "./dataset";
+import type { AgeStep, CensusCell, Conditions, Dataset, Estimate, IncomeClass, Marital, Sex } from "./types";
 
 /** 国勢調査の年齢階級 → 就業構造基本調査の年齢区分（75歳以上は1区分）。 */
 export const AGE_TO_ESTAT: Record<string, string> = {
@@ -28,13 +20,23 @@ export const AGE_TO_ESTAT: Record<string, string> = {
   "85_plus": "13",
 };
 
-/** 就業構造基本調査の「配偶関係」は「総数」と「うち未婚」しか公表していない。 */
-export function incomeMarital(marital: Marital): "any" | "never" {
-  return marital === "never" ? "never" : "any";
+/** 婚姻歴の選択から、所得表の区分（総数／うち未婚）を決める。 */
+export function incomeMarital(maritals: Marital[]): "any" | "never" {
+  if (maritals.length === 1 && maritals[0] === "never") return "never";
+  return "any";
+}
+
+export function maritalCountOf(cell: CensusCell, maritals: Marital[]): number {
+  if (maritals.includes("any")) return cell.any;
+  return maritals.reduce((sum, marital) => sum + (cell[marital] ?? 0), 0);
+}
+
+export function hasApproximatedMarital(maritals: Marital[]): boolean {
+  return maritals.some((marital) => marital !== "any" && marital !== "never");
 }
 
 export interface IncomeSplit {
-  /** 年収下限以上と確認できる有業者数 */
+  /** 年収の範囲に入ると確認できる有業者数 */
   atLeast: number;
   /** 有業者総数（所得不詳を含む） */
   employedTotal: number;
@@ -71,8 +73,15 @@ function emptySplit(nonEmployed: number, reason: string): IncomeSplit {
   };
 }
 
+/** 所得階級が [min, max) に入るか。max が 0 のときは上限なし。 */
+function inIncomeRange(cls: IncomeClass, min: number, max: number): boolean {
+  if (cls.min < min) return false;
+  if (max > 0 && cls.min >= max) return false;
+  return true;
+}
+
 /**
- * 地域・性別・年齢区分（・婚姻歴）ごとの「年収下限以上」の割合を返す。
+ * 地域・性別・年齢区分（・婚姻歴）ごとの「年収の範囲に入る」割合を返す。
  * 分母は同じ地域・性別・年齢区分の 15 歳以上人口（有業者＋無業者）。
  */
 export function incomeSplit(
@@ -80,14 +89,15 @@ export function incomeSplit(
   prefecture: string,
   sex: Sex,
   ageCode: string,
-  marital: Marital,
+  maritals: Marital[],
   incomeMin: number,
+  incomeMax: number,
 ): IncomeSplit {
   const estatAge = AGE_TO_ESTAT[ageCode];
   if (!estatAge) {
     return emptySplit(0, `年齢区分 ${ageCode} に対応する所得表がありません。`);
   }
-  const key = incomeMarital(marital);
+  const key = incomeMarital(maritals);
   const employed = dataset.income[prefecture]?.[sex]?.[estatAge]?.[key];
   const nonEmployedCell = dataset.nonEmployed[prefecture]?.[sex]?.[estatAge]?.[key];
 
@@ -113,7 +123,7 @@ export function incomeSplit(
     // 総数だけ公表され、所得階級の内訳がすべて「-」の小規模セル。
     return emptySplit(nonEmployed, "所得階級の内訳が公表されていないため推計できません。");
   }
-  if (incomeMin <= 0) {
+  if (incomeMin <= 0 && incomeMax <= 0) {
     return {
       atLeast: known,
       employedTotal,
@@ -129,14 +139,13 @@ export function incomeSplit(
 
   const atLeast = employed.byClass.reduce((sum, value, index) => {
     const cls: IncomeClass | undefined = incomeClasses[index];
-    return cls && cls.min >= incomeMin ? sum + value : sum;
+    return cls && inIncomeRange(cls, incomeMin, incomeMax) ? sum + value : sum;
   }, 0);
 
   const rate = atLeast / denominator;
   // 丸めで階級合計が総数をわずかに上回ることがあるため、既知数は総数で頭打ちにする。
   const knownCapped = Math.min(known, employedTotal);
-  const rateCorrected =
-    knownCapped > 0 ? (atLeast * (employedTotal / knownCapped)) / denominator : rate;
+  const rateCorrected = knownCapped > 0 ? (atLeast * (employedTotal / knownCapped)) / denominator : rate;
   const rateTheoreticalMax = Math.min(1, (atLeast + employed.unknown) / denominator);
 
   return {
@@ -164,6 +173,17 @@ export function ageRangeLabel(from: number, to: number): string {
   return `${start}～${lastStart + 4}歳`;
 }
 
+function normalizePrefectures(prefectures: string[]): string[] {
+  if (prefectures.includes("00000")) return ["00000"];
+  const unique = [...new Set(prefectures)];
+  return unique.length > 0 ? unique : ["00000"];
+}
+
+function normalizeMaritals(maritals: Marital[]): Marital[] {
+  if (maritals.includes("any") || maritals.length === 0) return ["any"];
+  return [...new Set(maritals)];
+}
+
 /**
  * 希望条件に当てはまる人数を推計する。
  *
@@ -172,16 +192,15 @@ export function ageRangeLabel(from: number, to: number): string {
  *   2. 婚姻歴     国勢調査（2020年） 婚姻歴別人口                      … 実測
  *   3. 年収       就業構造基本調査（2022年・地域編）の所得階層別割合を 2 に適用 … 割合の適用
  *
- * 3 は同じ地域・性別・年齢区分の実測割合。所得不詳と無業者は下限では未達、
- * 補正推計では既知と同じ割合、理論上限では全員が条件を満たすものとして扱う。
- * いずれも信頼区間ではない。
+ * 都道府県を複数選んだ場合は、地域ごとの実測割合を掛けてから合計する（割合の単純平均はしない）。
  */
 export function computeEstimate(dataset: Dataset, conditions: Conditions): Estimate {
-  const { sex, ageFrom, ageTo, prefecture, marital, incomeMin } = conditions;
-  const pref = dataset.census[prefecture];
+  const { sex, ageFrom, ageTo, incomeMin, incomeMax } = conditions;
+  const prefectures = normalizePrefectures(conditions.prefectures);
+  const maritals = normalizeMaritals(conditions.maritals);
   const methodNotes: Estimate["methods"] = [];
-  const maritalApproximated = marital !== "any" && marital !== "never";
-  const incomeApplied = incomeMin > 0;
+  const maritalApproximated = hasApproximatedMarital(maritals);
+  const incomeApplied = incomeMin > 0 || incomeMax > 0;
 
   const steps: AgeStep[] = [];
   let baseTotal = 0;
@@ -196,15 +215,31 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
   for (let index = ageFrom; index <= ageTo; index += 1) {
     const age = ageClasses[index];
     if (!age) continue;
-    const cell = pref?.[sex]?.[age.code];
-    if (!cell) {
+
+    let base = 0;
+    let maritalCount = 0;
+    let matched = 0;
+    let matchedCorrected = 0;
+    let matchedMax = 0;
+    let missingCensus = false;
+
+    for (const prefecture of prefectures) {
+      const cell = dataset.census[prefecture]?.[sex]?.[age.code];
+      if (!cell) {
+        missingCensus = true;
+        continue;
+      }
+      base += cell.any;
+      maritalCount += maritalCountOf(cell, maritals);
+    }
+
+    if (missingCensus) {
       baseUnavailableReasons.push("この都道府県・性別・年齢の国勢調査の値がありません。");
       continue;
     }
 
-    const maritalCount = marital === "any" ? cell.any : cell[marital];
     // 母数と婚姻歴は所得表の有無に関係なく実測値を保持する。
-    baseTotal += cell.any;
+    baseTotal += base;
     maritalTotal += maritalCount;
 
     if (!incomeApplied) {
@@ -214,7 +249,7 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
       steps.push({
         ageCode: age.code,
         ageLabel: age.label,
-        base: cell.any,
+        base,
         maritalCount,
         matched: maritalCount,
         matchedCorrected: maritalCount,
@@ -228,15 +263,29 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
       continue;
     }
 
-    const split = incomeSplit(dataset, prefecture, sex, age.code, marital, incomeMin);
-    if (!split.available) {
+    let ageReason: string | null = null;
+    for (const prefecture of prefectures) {
+      const cell = dataset.census[prefecture]?.[sex]?.[age.code];
+      if (!cell) continue;
+      const split = incomeSplit(dataset, prefecture, sex, age.code, maritals, incomeMin, incomeMax);
+      if (!split.available) {
+        ageReason = split.unavailableReason ?? `${age.label}の所得分布が公表されていません。`;
+        break;
+      }
+      const prefMarital = maritalCountOf(cell, maritals);
+      matched += prefMarital * split.rate;
+      matchedCorrected += prefMarital * split.rateCorrected;
+      matchedMax += prefMarital * split.rateTheoreticalMax;
+      if (AGE_TO_ESTAT[age.code] === "13") oldestIncomeApproximation = true;
+    }
+
+    if (ageReason) {
       // この年齢だけ所得推計ができない。部分集計を完全な答えとして扱わない。
-      const reason = split.unavailableReason ?? `${age.label}の所得分布が公表されていません。`;
-      incomeUnavailableReason = incomeUnavailableReason ?? `${age.label}：${reason}`;
+      incomeUnavailableReason = incomeUnavailableReason ?? `${age.label}：${ageReason}`;
       steps.push({
         ageCode: age.code,
         ageLabel: age.label,
-        base: cell.any,
+        base,
         maritalCount,
         matched: 0,
         matchedCorrected: 0,
@@ -245,16 +294,10 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
         incomeRateCorrected: 0,
         incomeRateTheoreticalMax: 0,
         incomeAvailable: false,
-        incomeUnavailableReason: reason,
+        incomeUnavailableReason: ageReason,
       });
       continue;
     }
-
-    if (AGE_TO_ESTAT[age.code] === "13") oldestIncomeApproximation = true;
-
-    const matched = maritalCount * split.rate;
-    const matchedCorrected = maritalCount * split.rateCorrected;
-    const matchedMax = maritalCount * split.rateTheoreticalMax;
 
     matchedTotal += matched;
     matchedCorrectedTotal += matchedCorrected;
@@ -263,14 +306,14 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     steps.push({
       ageCode: age.code,
       ageLabel: age.label,
-      base: cell.any,
+      base,
       maritalCount,
       matched,
       matchedCorrected,
       matchedTheoreticalMax: matchedMax,
-      incomeRate: split.rate,
-      incomeRateCorrected: split.rateCorrected,
-      incomeRateTheoreticalMax: split.rateTheoreticalMax,
+      incomeRate: maritalCount > 0 ? matched / maritalCount : 0,
+      incomeRateCorrected: maritalCount > 0 ? matchedCorrected / maritalCount : 0,
+      incomeRateTheoreticalMax: maritalCount > 0 ? matchedMax / maritalCount : 0,
       incomeAvailable: true,
       incomeUnavailableReason: null,
     });
@@ -280,8 +323,7 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
 
   let unavailableReason: string | null = null;
   if (baseTotal === 0) {
-    unavailableReason =
-      baseUnavailableReasons[0] ?? "この条件に該当する母数が0人のため、割合を算出できません。";
+    unavailableReason = baseUnavailableReasons[0] ?? "この条件に該当する母数が0人のため、割合を算出できません。";
   }
 
   const pct = (value: number) => (baseTotal > 0 ? (value / baseTotal) * 100 : 0);
@@ -295,8 +337,8 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     methodNotes.push({
       kind: "sharing",
       text: `年収の条件は、令和4年就業構造基本調査（2022年）の同じ都道府県・性別・年齢${
-        incomeMarital(marital) === "never" ? "・未婚" : ""
-      }の所得階層別割合を、母数に掛けて推計しています。`,
+        incomeMarital(maritals) === "never" ? "・未婚" : ""
+      }の所得階層別割合を、母数に掛けて推計しています。都道府県を複数選んだ場合は、地域ごとの割合を掛けてから合計しています。`,
     });
     methodNotes.push({
       kind: "assumed",
@@ -332,9 +374,9 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
   });
 
   return {
-    conditions,
+    conditions: { ...conditions, prefectures, maritals },
     ageRangeLabel: ageRangeLabel(ageFrom, ageTo),
-    prefectureLabel: prefectureLabel(prefecture),
+    prefectureLabel: prefectureListLabel(prefectures),
     base: baseTotal,
     maritalCount: maritalTotal,
     matched: matchedTotal,
@@ -345,7 +387,7 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     percentageTheoreticalMax: pct(matchedMaxTotal),
     oneInN: matchedTotal > 0 ? baseTotal / matchedTotal : null,
     steps,
-    incomeLabel: incomeMin === 0 ? "指定なし" : `${incomeMin}万円以上`,
+    incomeLabel: incomeRangeLabel(incomeMin, incomeMax),
     maritalApproximated,
     incomeApplied,
     unavailableReason,
