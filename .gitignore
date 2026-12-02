@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+
+# 原本の Excel（再配布しない・再取得は scripts/build_data.py の手順を参照）
+data/raw/
+
+.DS_Store
+Thumbs.db
+*.local
+.env
+
+.tmp-shots/

@@ -1,0 +1,28 @@
+{
+  "name": "brutal-filter",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "公的統計に基づき、婚活の希望条件に当てはまる人が日本に何人いるかを推計するWebアプリ",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "data:build": "python scripts/build_data.py"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0",
+    "vitest": "^3.2.0"
+  }
+}
