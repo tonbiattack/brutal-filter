@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatApprox,
   formatCount,
+  formatEstimatedCount,
   formatJapaneseCount,
   formatOneInN,
   formatPercentage,
@@ -39,5 +40,12 @@ describe("format", () => {
     expect(formatOneInN(150)).toBe("約150人に1人");
     expect(formatOneInN(1)).toBe("ほぼ全員");
     expect(formatOneInN(null)).toBe("—");
+  });
+
+  it("推計値は100人単位に丸める", () => {
+    expect(formatEstimatedCount(123078)).toBe("12万3,100");
+    expect(formatEstimatedCount(59361)).toBe("5万9,400");
+    expect(formatEstimatedCount(9999)).toBe("1万");
+    expect(formatEstimatedCount(0)).toBe("0");
   });
 });

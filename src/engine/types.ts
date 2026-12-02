@@ -101,6 +101,10 @@ export interface AgeStep {
   incomeRate: number;
   incomeRateCorrected: number;
   incomeRateTheoreticalMax: number;
+  /** この年齢階級の所得分布が使えたか（false のとき matched 系は 0） */
+  incomeAvailable: boolean;
+  /** 所得推計ができない理由 */
+  incomeUnavailableReason: string | null;
 }
 
 export interface Estimate {
@@ -124,6 +128,13 @@ export interface Estimate {
   maritalApproximated: boolean;
   /** false のとき、所得条件は適用されていない */
   incomeApplied: boolean;
+  /** 母数・婚姻歴そのものが取れない場合の理由 */
   unavailableReason: string | null;
+  /** 一部の年齢階級で所得分布が使えず、年収の推計を完結できない */
+  incomeUnavailable: boolean;
+  /** 所得推計が完結できない理由（最初の該当年齢） */
+  incomeUnavailableReason: string | null;
+  /** 完結した推計か（画面・共有画像で数字を出してよいか） */
+  complete: boolean;
   methods: MethodLabel[];
 }

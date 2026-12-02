@@ -427,6 +427,19 @@ select:hover {
   color: var(--text-mute);
 }
 
+/* 算出不可は数字ではないので、数字と同じ組版にしない。 */
+.unavailable {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  font-size: 0.82em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-mute);
+  white-space: nowrap;
+  cursor: help;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -468,6 +481,16 @@ select:hover {
 .button.primary:hover {
   border-color: var(--accent-small);
   background: var(--accent-small);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.button.primary:disabled:hover {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 /* 条件ごとの内訳は表として読ませる。 */

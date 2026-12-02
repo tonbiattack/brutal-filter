@@ -98,7 +98,7 @@ describe("computeEstimate", () => {
     expect(estimate.oneInN).toBeNull();
   });
 
-  it("所得セルが秘匿（X）なら0人にせず算出不可にする", () => {
+  it("所得セルが秘匿（X）なら0人にせず、年収だけを算出不可にする", () => {
     const broken = cloneDataset();
     broken.income["13000"].female["04"].never.flags.suppressed = 1;
     const estimate = computeEstimate(broken, {
@@ -109,12 +109,17 @@ describe("computeEstimate", () => {
       marital: "never",
       incomeMin: 500,
     });
-    expect(estimate.unavailableReason).not.toBeNull();
-    expect(estimate.unavailableReason).toContain("秘匿");
-    expect(estimate.matched).toBe(0);
+    expect(estimate.unavailableReason).toBeNull();
+    expect(estimate.incomeUnavailable).toBe(true);
+    expect(estimate.complete).toBe(false);
+    expect(estimate.incomeUnavailableReason).toContain("秘匿");
+    expect(estimate.base).toBeGreaterThan(0);
+    expect(estimate.maritalCount).toBeGreaterThan(0);
+    expect(estimate.steps[0].incomeAvailable).toBe(false);
+    expect(estimate.steps[0].matched).toBe(0);
   });
 
-  it("所得セルが欠測なら0人にせず算出不可にする", () => {
+  it("所得セルが欠測なら0人にせず、年収だけを算出不可にする", () => {
     const broken = cloneDataset();
     broken.income["13000"].female["04"].never.flags.missing = 1;
     const estimate = computeEstimate(broken, {
@@ -125,10 +130,12 @@ describe("computeEstimate", () => {
       marital: "never",
       incomeMin: 500,
     });
-    expect(estimate.unavailableReason).toContain("欠測");
+    expect(estimate.incomeUnavailable).toBe(true);
+    expect(estimate.incomeUnavailableReason).toContain("欠測");
+    expect(estimate.base).toBe(raw.census["13000"].female["30_34"].any);
   });
 
-  it("無業者セルが欠けても0人にせず算出不可にする", () => {
+  it("無業者セルが欠けても0人にせず、年収だけを算出不可にする", () => {
     const broken = cloneDataset();
     delete (broken.nonEmployed["13000"].female as Record<string, unknown>)["04"];
     const estimate = computeEstimate(broken, {
@@ -139,7 +146,36 @@ describe("computeEstimate", () => {
       marital: "never",
       incomeMin: 500,
     });
-    expect(estimate.unavailableReason).not.toBeNull();
+    expect(estimate.incomeUnavailable).toBe(true);
+    expect(estimate.base).toBeGreaterThan(0);
+    expect(estimate.matched).toBe(0);
+  });
+
+  it("一部の年齢だけ所得が欠けても、母数と婚姻歴は実測値の合計を保つ", () => {
+    const broken = cloneDataset();
+    broken.income["13000"].female["04"].never.flags.missing = 1;
+    const estimate = computeEstimate(broken, {
+      sex: "female",
+      ageFrom: 3,
+      ageTo: 5,
+      prefecture: "13000",
+      marital: "never",
+      incomeMin: 500,
+    });
+    const expectedBase = (["30_34", "35_39", "40_44"] as const).reduce(
+      (sum, age) => sum + raw.census["13000"].female[age].any,
+      0,
+    );
+    const expectedMarital = (["30_34", "35_39", "40_44"] as const).reduce(
+      (sum, age) => sum + raw.census["13000"].female[age].never,
+      0,
+    );
+    expect(estimate.base).toBe(expectedBase);
+    expect(estimate.maritalCount).toBe(expectedMarital);
+    expect(estimate.complete).toBe(false);
+    expect(estimate.incomeUnavailableReason).toContain("30～34歳");
+    // 欠けていない年齢は推計値を保持する
+    expect(estimate.steps.filter((step) => step.incomeAvailable)).toHaveLength(2);
   });
 
   it("年収の指定がなければ所得セルが欠けていても母数と婚姻歴は返す", () => {
@@ -154,7 +190,23 @@ describe("computeEstimate", () => {
       incomeMin: 0,
     });
     expect(estimate.unavailableReason).toBeNull();
+    expect(estimate.incomeUnavailable).toBe(false);
+    expect(estimate.complete).toBe(true);
     expect(estimate.matched).toBeGreaterThan(0);
+  });
+
+  it("真に0件の条件は算出不可ではなく、完結した推計として扱う", () => {
+    const estimate = computeEstimate(raw, {
+      sex: "female",
+      ageFrom: 0,
+      ageTo: 0,
+      prefecture: "00000",
+      marital: "any",
+      incomeMin: 1000,
+    });
+    expect(estimate.matched).toBe(0);
+    expect(estimate.complete).toBe(true);
+    expect(estimate.incomeUnavailable).toBe(false);
   });
 
   it("全都道府県の母数の合計は全国の母数と一致する", () => {
@@ -246,9 +298,36 @@ describe("sensitivity", () => {
     expect((current?.matched ?? 0) < (wide?.matched ?? 0)).toBe(true);
   });
 
+  it("感度分析の行は算出可否と理由を保持し、0人と混同しない", () => {
+    const broken = cloneDataset();
+    broken.income["13000"].female["04"].never.flags.suppressed = 1;
+    const conditions: Conditions = {
+      sex: "female",
+      ageFrom: 3,
+      ageTo: 4,
+      prefecture: "13000",
+      marital: "never",
+      incomeMin: 500,
+    };
+    const incomeRows = sensitivityByIncome(broken, conditions, INCOME_OPTIONS);
+    const current = incomeRows.find((row) => row.min === 500);
+    expect(current?.available).toBe(false);
+    expect(current?.reason).toContain("秘匿");
+
+    const ageRows = sensitivityByAge(broken, conditions);
+    const baseRow = ageRows.find((row) => row.key === "base");
+    expect(baseRow?.available).toBe(false);
+    expect(baseRow?.reason).toContain("秘匿");
+
+    // 年収「指定なし」なら同じ欠損データでも算出できる
+    const noIncome = sensitivityByIncome(broken, { ...conditions, incomeMin: 0 }, [0]);
+    expect(noIncome[0].available).toBe(true);
+  });
+
   it("年齢の端では広げる／狭めるの両方が消えても破綻しない", () => {
     const rows = sensitivityByAge(raw, { ...base, ageFrom: 0, ageTo: 0 });
     expect(rows.map((row) => row.key)).toEqual(["base"]);
+    expect(rows.every((row) => row.available)).toBe(true);
     expect(Number.isFinite(rows[0].matched)).toBe(true);
   });
 

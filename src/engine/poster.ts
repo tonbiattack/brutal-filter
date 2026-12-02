@@ -1,4 +1,5 @@
 import {
+  formatEstimatedCount,
   formatJapaneseCount,
   formatOneInN,
   formatPercentage,
@@ -55,7 +56,8 @@ async function ensureFonts(): Promise<void> {
  * 外部ライブラリを使わず Canvas に直接描く（依存を増やさないため）。
  */
 export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Promise<void> {
-  if (estimate.unavailableReason) return;
+  // 算出不可の推計を「0人」や部分集計として画像化しない。
+  if (estimate.unavailableReason || estimate.incomeUnavailable) return;
   await ensureFonts();
 
   const palette = PALETTE[theme];
@@ -111,7 +113,9 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
 
   // 数字は一文の続きとして置く（大きな数字＋小さな見出しの型にはしない）
   const figureY = 312;
-  const number = formatJapaneseCount(estimate.matched);
+  const number = estimate.incomeApplied
+    ? formatEstimatedCount(estimate.matched)
+    : formatJapaneseCount(estimate.matched);
   ctx.font = `600 76px ${SERIF}`;
   ctx.fillStyle = palette.accent;
   ctx.fillText(number, margin, figureY);
@@ -137,15 +141,17 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
   ctx.stroke();
 
   const stats = [
-    { label: "母数", value: estimate.base },
-    { label: "婚姻歴の条件後", value: estimate.maritalCount },
+    { label: "母数", value: formatJapaneseCount(estimate.base) },
+    { label: "婚姻歴の条件後", value: formatJapaneseCount(estimate.maritalCount) },
     {
       label: estimate.incomeApplied
         ? conditions.incomeMin > 0
           ? `年収${conditions.incomeMin}万円以上の条件後`
           : "年収の条件後"
         : "年収の指定なし",
-      value: estimate.matched,
+      value: estimate.incomeApplied
+        ? formatEstimatedCount(estimate.matched)
+        : formatJapaneseCount(estimate.matched),
     },
   ];
   const columnWidth = contentWidth / 3;
@@ -156,7 +162,7 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
     ctx.fillText(stat.label, x, 440);
     ctx.fillStyle = palette.text;
     ctx.font = `500 26px ${SERIF}`;
-    ctx.fillText(`${formatJapaneseCount(stat.value)}人`, x, 474);
+    ctx.fillText(`${stat.value}人`, x, 474);
   });
 
   // 母数に対する割合の帯
@@ -192,7 +198,7 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
     592,
   );
   ctx.fillText(
-    "推計値です。実際に出会える人数や、結婚できる確率ではありません。",
+    "推計値（100人単位に丸め）です。実際に出会える人数や、結婚できる確率ではありません。",
     margin,
     612,
   );

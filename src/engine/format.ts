@@ -13,8 +13,7 @@ export function formatApprox(value: number): string {
 }
 
 /** 日本語の万・億区切りで「5万9,361」のように表す。 */
-export function formatJapaneseCount(value: number): string {
-  const n = Math.round(Math.abs(value));
+export function formatJapaneseCount(value: number): string {  const n = Math.round(Math.abs(value));
   const sign = value < 0 ? "-" : "";
   if (n < 10000) return sign + n.toLocaleString("ja-JP");
 
@@ -29,8 +28,16 @@ export function formatJapaneseCount(value: number): string {
   return sign + text;
 }
 
-export function formatPercentage(value: number): string {
-  if (value > 0 && value < 0.05) return "0.05%未満";
+/**
+ * 推計値の表示用。原表が100人単位に丸められているため、
+ * 推計値も100人単位に丸めて過剰な精度を見せない。
+ */
+export function formatEstimatedCount(value: number): string {
+  if (value <= 0) return formatJapaneseCount(0);
+  return formatJapaneseCount(Math.round(value / 100) * 100);
+}
+
+export function formatPercentage(value: number): string {  if (value > 0 && value < 0.05) return "0.05%未満";
   return `${value.toFixed(value < 10 ? 2 : 1)}%`;
 }
 
