@@ -1,4 +1,5 @@
 import { incomeOptionLabel, incomeRangeLabel, INCOME_OPTIONS } from "../engine/dataset";
+import { impactOfConditions } from "../engine/impact";
 import { sensitivityByAge, sensitivityByIncome } from "../engine/estimate";
 import {
   formatCount,
@@ -58,14 +59,22 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
     `${estimate.prefectureLabel}の${estimate.ageRangeLabel}` +
     (maritalWord ? `・${maritalWord}` : "") +
     `の${sexWord}`;
-  const incomePhrase =
-    conditions.incomeMin > 0 || conditions.incomeMax > 0
-      ? `年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}に`
-      : "";
+  const conditionParts: string[] = [];
+  if (conditions.incomeMin > 0 || conditions.incomeMax > 0) {
+    conditionParts.push(`年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}`);
+  }
+  if ((conditions.heightMin ?? 0) > 0) {
+    conditionParts.push(`身長${conditions.heightMin}cm以上`);
+  }
   const incomeIncomplete = estimate.incomeUnavailable;
   /** 所得割合を掛けた推計値は100人単位に丸める（原表の丸めに合わせる）。 */
-  const estimated = (value: number) =>
-    estimate.incomeApplied ? formatEstimatedCount(value) : formatJapaneseCount(value);
+  const rounded = (value: number) =>
+    estimate.incomeApplied || estimate.heightApplied ? Math.round(value / 100) * 100 : value;
+  const estimated = (value: number) => formatJapaneseCount(rounded(value));
+  // 表示した人数から割合と「何人に1人」を出し、画面内の数字どうしを一致させる。
+  const displayedMatched = rounded(estimate.matched);
+  const displayedPercentage = estimate.base > 0 ? (displayedMatched / estimate.base) * 100 : 0;
+  const displayedOneInN = displayedMatched > 0 ? estimate.base / displayedMatched : null;
 
   if (estimate.unavailableReason) {
     return (
@@ -106,24 +115,43 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
             label: "年収",
             detail: estimate.incomeLabel,
             method: "割合を適用",
-            value: estimate.matched,
-            ratio: estimate.percentage,
+            value: estimate.steps.reduce((sum, step) => sum + step.maritalCount * step.incomeRate, 0),
+            ratio: 0,
             tone: "applied" as const,
+            available: !incomeIncomplete,
+          },
+        ]
+      : []),
+    ...(estimate.heightApplied
+      ? [
+          {
+            key: "height",
+            label: "身長",
+            detail: `${conditions.heightMin ?? 0}cm以上`,
+            method: "仮定（正規分布）",
+            value: displayedMatched,
+            ratio: displayedPercentage,
+            tone: "assumed" as const,
             available: !incomeIncomplete,
           },
         ]
       : []),
   ];
 
+  // 年収行の割合は、婚姻歴の人数に対する割合として後から埋める（身長を掛ける前の値）。
+  for (const row of rows) {
+    if (row.key === "income") {
+      row.ratio = estimate.maritalCount > 0 ? (row.value / estimate.maritalCount) * 100 : 0;
+    }
+  }
+
+  const impactRows = incomeIncomplete ? [] : impactOfConditions(dataset, conditions);
   const incomeSensitivity = sensitivityByIncome(dataset, conditions, INCOME_OPTIONS);
   const ageSensitivity = sensitivityByAge(dataset, conditions);
-  const showCorrected =
-    !incomeIncomplete &&
-    estimate.matchedCorrected - estimate.matched > Math.max(1, estimate.matched * 0.005);
-  const showTheoreticalMax =
-    !incomeIncomplete &&
-    estimate.matchedTheoreticalMax - estimate.matchedCorrected >
-      Math.max(1, estimate.matchedCorrected * 0.005);
+  const displayedCorrected = rounded(estimate.matchedCorrected);
+  const displayedMax = rounded(estimate.matchedTheoreticalMax);
+  const showCorrected = !incomeIncomplete && displayedCorrected > displayedMatched;
+  const showTheoreticalMax = !incomeIncomplete && displayedMax > displayedCorrected;
 
   return (
     <section className="result" aria-live="polite" aria-atomic="true">
@@ -143,7 +171,13 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           className="statement"
           key={`${estimate.matched}-${estimate.base}-${estimate.percentage}`}
         >
-          {subject}で、{incomePhrase && <span className="nowrap">{incomePhrase}</span>}
+          {subject}で、
+          {conditionParts.map((part, index) => (
+            <span className="nowrap" key={part}>
+              {part}
+              {index < conditionParts.length - 1 ? "・" : "に"}
+            </span>
+          ))}
           当てはまる人は{" "}
           <span className="nowrap">
             <span className="figure">
@@ -183,41 +217,35 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           <>
             <div className="stat">
               <dt>母数に占める割合</dt>
-              <dd>{formatPercentage(estimate.percentage)}</dd>
+              <dd>{formatPercentage(displayedPercentage)}</dd>
             </div>
             <div className="stat">
               <dt>人数の目安</dt>
-              <dd>{formatOneInN(estimate.oneInN)}</dd>
+              <dd>{formatOneInN(displayedOneInN)}</dd>
             </div>
           </>
         )}
       </dl>
 
-      {!incomeIncomplete && (
-        <>
-          <div className="unit-chart-block">
-            <div
-              className="unit-chart"
-              role="img"
-              aria-label={`100人あたり約${Math.max(1, Math.round(estimate.percentage))}人`}
-            >
-              {Array.from({ length: 100 }, (_, index) => (
-                <span
-                  key={index}
-                  className={
-                    index < Math.min(100, Math.max(1, Math.round(estimate.percentage)))
-                      ? "is-on"
-                      : ""
-                  }
-                />
-              ))}
-            </div>
-            <p className="unit-caption">
-              100人中 約{Math.min(100, Math.max(1, Math.round(estimate.percentage)))}人
-              <span>1マス＝1人</span>
-            </p>
+      {!incomeIncomplete && displayedPercentage >= 1 && (
+        <div className="unit-chart-block">
+          <div
+            className="unit-chart"
+            role="img"
+            aria-label={`100人あたり約${Math.round(displayedPercentage)}人`}
+          >
+            {Array.from({ length: 100 }, (_, index) => (
+              <span
+                key={index}
+                className={index < Math.round(displayedPercentage) ? "is-on" : ""}
+              />
+            ))}
           </div>
-        </>
+          <p className="unit-caption">
+            100人中 約{Math.round(displayedPercentage)}人
+            <span>1マス＝1人</span>
+          </p>
+        </div>
       )}
 
       {(showCorrected || showTheoreticalMax) && (
@@ -225,15 +253,15 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           {showCorrected && (
             <p>
               所得「不詳」を既知と同じ割合とみなす補正推計では{" "}
-              {estimated(estimate.matchedCorrected)}人（
-              {formatPercentage(estimate.percentageCorrected)}）。
+              {formatJapaneseCount(displayedCorrected)}人（
+              {formatPercentage((displayedCorrected / estimate.base) * 100)}）。
             </p>
           )}
           {showTheoreticalMax && (
             <p>
               不詳者全員が条件を満たすと仮定した理論上限は{" "}
-              {estimated(estimate.matchedTheoreticalMax)}人（
-              {formatPercentage(estimate.percentageTheoreticalMax)}）。
+              {formatJapaneseCount(displayedMax)}人（
+              {formatPercentage((displayedMax / estimate.base) * 100)}）。
             </p>
           )}
           <p className="note-caveat">
@@ -292,6 +320,63 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           </div>
         ))}
       </div>
+
+      {impactRows.length > 0 && (
+      <div className="impact">
+        <h2 className="breakdown-heading">条件を1つ外すと</h2>
+        <p className="note impact-note">
+          いまの条件から1つだけ条件を外したときの人数です。同時に外すと条件どうしが重なるため、増加は単純に足せません。
+        </p>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">外す条件</th>
+              <th scope="col">外したときの人数</th>
+              <th scope="col">増加</th>
+              <th scope="col">倍率</th>
+            </tr>
+          </thead>
+          <tbody>
+            {impactRows.map((row) => {
+              const shown = rounded(row.matched);
+              const delta = shown - displayedMatched;
+              return (
+                <tr key={row.key} className={row.binding ? "is-current" : ""}>
+                  <th scope="row">
+                    {row.label}
+                    <span className="impact-hint">{row.relaxedLabel}にする</span>
+                  </th>
+                  <td>
+                    {row.available ? (
+                      <span className="nowrap">{formatJapaneseCount(shown)}人</span>
+                    ) : (
+                      <Unavailable reason={row.reason} />
+                    )}
+                  </td>
+                  <td>
+                    {row.available
+                      ? (
+                        <span className="nowrap">{`${delta > 0 ? "+" : ""}${formatJapaneseCount(delta)}人`}</span>
+                      )
+                      : "—"}
+                  </td>
+                  <td>
+                    {row.available && row.multiplier !== null ? (
+                      <>
+                        {row.multiplier.toFixed(1)}倍
+                        {row.binding && <span className="binding">最も効いている</span>}
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      )}
 
       <details className="details">
         <summary>

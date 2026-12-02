@@ -326,11 +326,72 @@ def build_nonworker() -> dict:
     return result
 
 
+HEIGHT_POOLS = {
+    "15_19": ["15歳", "16歳", "17歳", "18歳", "19歳"],
+    "20_24": ["20歳", "21歳", "22歳", "23歳", "24歳"],
+    "25_29": ["25歳", "26-29歳"],
+    "30_34": ["30-39歳"],
+    "35_39": ["30-39歳"],
+    "40_44": ["40-49歳"],
+    "45_49": ["40-49歳"],
+    "50_54": ["50-59歳"],
+    "55_59": ["50-59歳"],
+    "60_64": ["60-64歳"],
+    "65_69": ["65-69歳"],
+    "70_74": ["70-74歳"],
+    "75_79": ["75-79歳"],
+    "80_84": ["80歳以上"],
+    "85_plus": ["80歳以上"],
+}
+
+
+def _pool_height(rows: list[tuple[float, float, float]]) -> dict:
+    """人数で重みづけして、平均と標準偏差をまとめる。"""
+    n = sum(r[0] for r in rows)
+    if n <= 0:
+        return {"mean": 0.0, "sd": 0.0, "n": 0}
+    mean = sum(r[0] * r[1] for r in rows) / n
+    variance = sum(r[0] * (r[2] ** 2 + r[1] ** 2) for r in rows) / n - mean**2
+    return {"mean": round(mean, 2), "sd": round(max(variance, 0) ** 0.5, 2), "n": int(n)}
+
+
+def build_height() -> dict:
+    """性別 × 年齢階級 の身長の平均・標準偏差（2024年 国民健康・栄養調査 第14表）。"""
+    wb, ws = load_sheet(RAW / "height_2024.xlsx")
+    rows = list(ws.iter_rows(values_only=True))
+    wb.close()
+
+    # 0-based: 男性 人数1・平均2・標準偏差3 / 女性 人数7・平均8・標準偏差9
+    table: dict[str, dict[float, float, float]] = {"male": {}, "female": {}}
+    for row in rows:
+        label = str(row[0] or "").strip()
+        if not label:
+            continue
+        for sex, offset in (("male", 1), ("female", 7)):
+            n, mean, sd = row[offset], row[offset + 1], row[offset + 2]
+            if isinstance(n, (int, float)) and isinstance(mean, (int, float)) and isinstance(sd, (int, float)):
+                table[sex][label] = (float(n), float(mean), float(sd))
+
+    result: dict = {}
+    for sex, labels in table.items():
+        result[sex] = {}
+        for age_code, pool in HEIGHT_POOLS.items():
+            picked = [labels[name] for name in pool if name in labels]
+            if not picked:
+                continue
+            stats = _pool_height(picked)
+            if not (140 <= stats["mean"] <= 185 and 3 <= stats["sd"] <= 15):
+                print(f"height: suspicious value {sex}/{age_code} {stats}", file=sys.stderr)
+            result[sex][age_code] = stats
+    return result
+
+
 def main() -> int:
     required = (
         "census_5.xlsx",
         "estat_2022_income_by_pref.xlsx",
         "estat_2022_nonworker_by_pref.xlsx",
+        "height_2024.xlsx",
     )
     for name in required:
         if not (RAW / name).exists():
@@ -340,6 +401,7 @@ def main() -> int:
     census = build_census()
     income = build_income()
     nonworker = build_nonworker()
+    height = build_height()
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -411,6 +473,15 @@ def main() -> int:
     if max_unknown_share > 0.30:
         warnings.append(f"所得不詳の割合が最大 {max_unknown_share:.1%} に達する")
 
+    for sex in SEXES:
+        for age, _, _ in AGE_CLASSES:
+            stats = height.get(sex, {}).get(age)
+            if not stats or stats["n"] <= 0:
+                errors.append(f"height: missing {sex}/{age}")
+                continue
+            if not (140 <= stats["mean"] <= 185 and 3 <= stats["sd"] <= 15):
+                errors.append(f"height: suspicious {sex}/{age} {stats}")
+
     if errors:
         for e in errors[:50]:
             print("ERROR:", e, file=sys.stderr)
@@ -435,6 +506,7 @@ def main() -> int:
             ],
             "prefectures": [{"code": "00000", "label": "全国"}]
             + [{"code": c, "label": n} for c, n in PREFECTURES],
+            "height": height,
         },
         "sources": [
             {
@@ -463,6 +535,15 @@ def main() -> int:
                 "page": "https://www.e-stat.go.jp/stat-search/files?stat_infid=000040077223",
                 "surveyYear": 2022,
                 "items": "男女、配偶関係、就業希望の有無、年齢別人口（無業者）",
+            },
+            {
+                "id": "height2024",
+                "name": "令和6年国民健康・栄養調査 第14表",
+                "publisher": "厚生労働省",
+                "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040502147&fileKind=0",
+                "page": "https://www.e-stat.go.jp/stat-search/files?stat_infid=000040502147",
+                "surveyYear": 2024,
+                "items": "男女、年齢階級別の身長の平均値・標準偏差（全国補正値）",
             },
         ],
         "census": {

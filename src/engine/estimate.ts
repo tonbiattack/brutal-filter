@@ -73,6 +73,60 @@ function emptySplit(nonEmployed: number, reason: string): IncomeSplit {
   };
 }
 
+/** 標準正規分布の上側確率 P(Z >= z)。Abramowitz & Stegun 7.1.26 の近似。 */
+function erf(x: number): number {
+  const sign = x < 0 ? -1 : 1;
+  const a = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * a);
+  const y =
+    1 -
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t +
+      0.254829592) *
+      t *
+      Math.exp(-a * a);
+  return sign * y;
+}
+
+export function normalSurvival(value: number, mean: number, sd: number): number {
+  if (sd <= 0) return value <= mean ? 1 : 0;
+  return 0.5 * (1 - erf((value - mean) / (sd * Math.SQRT2)));
+}
+
+export interface HeightSplit {
+  /** 身長条件を満たす割合（正規分布を仮定した参考値） */
+  rate: number;
+  mean: number;
+  sd: number;
+  available: boolean;
+  unavailableReason?: string;
+}
+
+/** 仮定シナリオ: 平均値と標準偏差から、指定した身長以上になる割合を正規分布で近似する。 */
+export function heightSplit(
+  dataset: Dataset,
+  sex: Sex,
+  ageCode: string,
+  heightMin: number,
+): HeightSplit {
+  if (heightMin <= 0) return { rate: 1, mean: 0, sd: 0, available: true };
+  const stat = dataset.meta.height[sex]?.[ageCode];
+  if (!stat || stat.n <= 0 || stat.sd <= 0) {
+    return {
+      rate: 0,
+      mean: stat?.mean ?? 0,
+      sd: stat?.sd ?? 0,
+      available: false,
+      unavailableReason: "この性別・年齢の身長の平均・標準偏差が公表されていません。",
+    };
+  }
+  return {
+    rate: normalSurvival(heightMin, stat.mean, stat.sd),
+    mean: stat.mean,
+    sd: stat.sd,
+    available: true,
+  };
+}
+
 /** 所得階級が [min, max) に入るか。max が 0 のときは上限なし。 */
 function inIncomeRange(cls: IncomeClass, min: number, max: number): boolean {
   if (cls.min < min) return false;
@@ -201,6 +255,8 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
   const methodNotes: Estimate["methods"] = [];
   const maritalApproximated = hasApproximatedMarital(maritals);
   const incomeApplied = incomeMin > 0 || incomeMax > 0;
+  const heightMin = conditions.heightMin ?? 0;
+  const heightApplied = heightMin > 0;
 
   const steps: AgeStep[] = [];
   let baseTotal = 0;
@@ -242,21 +298,26 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     baseTotal += base;
     maritalTotal += maritalCount;
 
+    const height = heightSplit(dataset, sex, age.code, heightMin);
+    const heightRate = height.available ? height.rate : 1;
+
     if (!incomeApplied) {
-      matchedTotal += maritalCount;
-      matchedCorrectedTotal += maritalCount;
-      matchedMaxTotal += maritalCount;
+      const matchedByHeight = maritalCount * heightRate;
+      matchedTotal += matchedByHeight;
+      matchedCorrectedTotal += matchedByHeight;
+      matchedMaxTotal += matchedByHeight;
       steps.push({
         ageCode: age.code,
         ageLabel: age.label,
         base,
         maritalCount,
-        matched: maritalCount,
-        matchedCorrected: maritalCount,
-        matchedTheoreticalMax: maritalCount,
+        matched: matchedByHeight,
+        matchedCorrected: matchedByHeight,
+        matchedTheoreticalMax: matchedByHeight,
         incomeRate: 1,
         incomeRateCorrected: 1,
         incomeRateTheoreticalMax: 1,
+        heightRate,
         incomeAvailable: true,
         incomeUnavailableReason: null,
       });
@@ -264,6 +325,9 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     }
 
     let ageReason: string | null = null;
+    let rateWeighted = 0;
+    let correctedWeighted = 0;
+    let maxWeighted = 0;
     for (const prefecture of prefectures) {
       const cell = dataset.census[prefecture]?.[sex]?.[age.code];
       if (!cell) continue;
@@ -273,9 +337,12 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
         break;
       }
       const prefMarital = maritalCountOf(cell, maritals);
-      matched += prefMarital * split.rate;
-      matchedCorrected += prefMarital * split.rateCorrected;
-      matchedMax += prefMarital * split.rateTheoreticalMax;
+      matched += prefMarital * split.rate * heightRate;
+      matchedCorrected += prefMarital * split.rateCorrected * heightRate;
+      matchedMax += prefMarital * split.rateTheoreticalMax * heightRate;
+      rateWeighted += prefMarital * split.rate;
+      correctedWeighted += prefMarital * split.rateCorrected;
+      maxWeighted += prefMarital * split.rateTheoreticalMax;
       if (AGE_TO_ESTAT[age.code] === "13") oldestIncomeApproximation = true;
     }
 
@@ -293,6 +360,7 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
         incomeRate: 0,
         incomeRateCorrected: 0,
         incomeRateTheoreticalMax: 0,
+        heightRate,
         incomeAvailable: false,
         incomeUnavailableReason: ageReason,
       });
@@ -311,9 +379,10 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
       matched,
       matchedCorrected,
       matchedTheoreticalMax: matchedMax,
-      incomeRate: maritalCount > 0 ? matched / maritalCount : 0,
-      incomeRateCorrected: maritalCount > 0 ? matchedCorrected / maritalCount : 0,
-      incomeRateTheoreticalMax: maritalCount > 0 ? matchedMax / maritalCount : 0,
+      incomeRate: maritalCount > 0 ? rateWeighted / maritalCount : 0,
+      incomeRateCorrected: maritalCount > 0 ? correctedWeighted / maritalCount : 0,
+      incomeRateTheoreticalMax: maritalCount > 0 ? maxWeighted / maritalCount : 0,
+      heightRate,
       incomeAvailable: true,
       incomeUnavailableReason: null,
     });
@@ -368,6 +437,12 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
       text: "年収の条件は指定されていないため、所得の推計は行わず、婚姻歴までの実測値をそのまま表示しています。",
     });
   }
+  if (heightApplied) {
+    methodNotes.push({
+      kind: "assumed",
+      text: `身長条件は、令和6年国民健康・栄養調査の性別・年齢階級別の平均値と標準偏差から、正規分布を仮定して割合を出した参考値です（${heightMin}cm以上）。実測の身長分布ではなく、年収・婚姻歴との相関も考慮していません。`,
+    });
+  }
   methodNotes.push({
     kind: "assumed",
     text: "2022年の割合を2020年の人口に適用しているため、年代のずれと、原表の100人単位の丸めの影響を受けます。表示は100人単位に丸めています。",
@@ -390,6 +465,7 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     incomeLabel: incomeRangeLabel(incomeMin, incomeMax),
     maritalApproximated,
     incomeApplied,
+    heightApplied,
     unavailableReason,
     incomeUnavailable,
     incomeUnavailableReason,

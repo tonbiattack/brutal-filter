@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import rawJson from "../data/dataset.json";
+import { impactOfConditions } from "./impact";
+import type { Conditions, Dataset } from "./types";
+
+const raw = rawJson as unknown as Dataset;
+
+const base: Conditions = {
+  sex: "female",
+  ageFrom: 3,
+  ageTo: 6,
+  prefectures: ["13000", "14000"],
+  maritals: ["never"],
+  incomeMin: 500,
+  incomeMax: 0,
+};
+
+describe("条件を1つ外したときの比較", () => {
+  it("条件ごとの行を返し、外すと人数は増える", () => {
+    const rows = impactOfConditions(raw, base);
+    expect(rows.map((row) => row.key).sort()).toEqual(["age", "income", "marital", "prefecture"]);
+    for (const row of rows) {
+      expect(row.available).toBe(true);
+      expect(row.matched).toBeGreaterThan(0);
+      expect(row.delta).toBeGreaterThan(0);
+      expect(row.multiplier).toBeGreaterThan(1);
+    }
+    expect(rows.filter((row) => row.binding)).toHaveLength(1);
+  });
+
+  it("全国・全年齢・婚姻歴なし・所得指定なしのときは比較する条件がない", () => {
+    const wide: Conditions = {
+      ...base,
+      ageFrom: 0,
+      ageTo: 14,
+      prefectures: ["00000"],
+      maritals: ["any"],
+      incomeMin: 0,
+    };
+    expect(impactOfConditions(raw, wide)).toEqual([]);
+  });
+
+  it("身長を指定すると、外したときの行が増える", () => {
+    const rows = impactOfConditions(raw, { ...base, heightMin: 170 });
+    const height = rows.find((row) => row.key === "height");
+    expect(height?.available).toBe(true);
+    expect(height?.matched).toBeGreaterThan(impactOfConditions(raw, base)[0].delta);
+  });
+
+  it("現在の推計が算出不可なら、比較も算出不可として扱う", () => {
+    const broken = structuredClone(raw);
+    broken.income["13000"].female["04"].never.flags.suppressed = 1;
+    const rows = impactOfConditions(broken, base);
+    expect(rows.every((row) => !row.available)).toBe(true);
+    expect(rows.every((row) => row.reason !== null)).toBe(true);
+  });
+});

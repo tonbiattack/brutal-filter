@@ -104,10 +104,13 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
     (maritalWord ? `・${maritalWord}` : "") +
     `の${sexWord}`;
   const claimLineOne = `${subject}で、`;
+  const claimParts: string[] = [];
+  if (conditions.incomeMin > 0 || conditions.incomeMax > 0) {
+    claimParts.push(`年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}`);
+  }
+  if ((conditions.heightMin ?? 0) > 0) claimParts.push(`身長${conditions.heightMin}cm以上`);
   const claimLineTwo =
-    conditions.incomeMin > 0 || conditions.incomeMax > 0
-      ? `年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}に当てはまる人は`
-      : "当てはまる人は";
+    claimParts.length > 0 ? `${claimParts.join("・")}に当てはまる人は` : "当てはまる人は";
 
   ctx.fillStyle = palette.text;
   ctx.font = `500 34px ${SERIF}`;
@@ -116,7 +119,7 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
 
   // 数字は一文の続きとして置く（大きな数字＋小さな見出しの型にはしない）
   const figureY = 312;
-  const number = estimate.incomeApplied
+  const number = estimate.incomeApplied || estimate.heightApplied
     ? formatEstimatedCount(estimate.matched)
     : formatJapaneseCount(estimate.matched);
   ctx.font = `600 76px ${SERIF}`;

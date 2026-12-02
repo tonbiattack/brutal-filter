@@ -410,6 +410,31 @@ select:hover {
   margin: 2px 0 4px;
 }
 
+.impact {
+  margin-top: 34px;
+}
+
+.impact-note {
+  margin: 6px 0 12px;
+}
+
+.impact-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-mute);
+}
+
+.binding {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
 .pref-empty {
   padding: 8px 0;
   font-size: 12px;
@@ -924,13 +949,46 @@ select:hover {
 }
 
 @media (max-width: 560px) {
+  /* 3列に詰めると数字が折り返すため、ラベルと値を1行ずつ並べる。 */
   .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 26px;
+  }
+
+  .stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  .stat:first-child {
+    border-top: 0;
+    padding-top: 0;
   }
 
   .stat dd {
-    font-size: 1rem;
+    margin-top: 0;
+    padding-right: 6px;
+    font-size: 1.05rem;
+    white-space: nowrap;
+  }
+
+  /* 条件別インパクトは数字の途中で折り返さない。 */
+  .impact .data-table td {
+    white-space: nowrap;
+  }
+
+  .impact .data-table tbody th {
+    width: 44%;
+  }
+
+  .binding {
+    display: block;
+    margin-top: 3px;
   }
 
   .breakdown-row {

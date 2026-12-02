@@ -80,6 +80,13 @@ describe("URL の条件", () => {
     expect(parsed.incomeMax).toBe(0);
   });
 
+  it("身長の下限を往復でき、候補外の値は無視する", () => {
+    const parsed = parseConditions("?h=170");
+    expect(parsed.heightMin).toBe(170);
+    expect(parseConditions("?h=163").heightMin).toBe(0);
+    expect(serializeConditions({ ...DEFAULT_CONDITIONS, heightMin: 170 })).toContain("h=170");
+  });
+
   it("クエリが無ければ既定値", () => {
     expect(parseConditions("")).toEqual(DEFAULT_CONDITIONS);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rawJson from "../data/dataset.json";
 import { ageClasses, INCOME_OPTIONS, prefectures } from "./dataset";
-import { computeEstimate, incomeSplit, sensitivityByAge, sensitivityByIncome } from "./estimate";
+import { computeEstimate, heightSplit, incomeSplit, sensitivityByAge, sensitivityByIncome } from "./estimate";
 import type { Conditions, Dataset } from "./types";
 
 const raw = rawJson as unknown as Dataset;
@@ -14,6 +14,7 @@ const base: Conditions = {
   maritals: ["never"],
   incomeMin: 500,
   incomeMax: 0,
+  heightMin: 0,
 };
 
 /** 深いコピーを作り、特定セルだけ壊して欠損・秘匿の伝播を確かめる。 */
@@ -111,7 +112,7 @@ describe("computeEstimate", () => {
   });
 
   it("年収の範囲を指定すると、その範囲の階級だけを数える", () => {
-    const range = computeEstimate(raw, { ...base, incomeMin: 500, incomeMax: 800 });
+    const range = computeEstimate(raw, { ...base, incomeMin: 500, incomeMax: 800, heightMin: 0 });
     const lower = computeEstimate(raw, { ...base, incomeMin: 500 });
     const upper = computeEstimate(raw, { ...base, incomeMin: 800 });
     expect(range.matched).toBeGreaterThan(0);
@@ -122,14 +123,14 @@ describe("computeEstimate", () => {
   });
 
   it("年収の上限だけを指定できる", () => {
-    const maxOnly = computeEstimate(raw, { ...base, incomeMin: 0, incomeMax: 800 });
+    const maxOnly = computeEstimate(raw, { ...base, incomeMin: 0, incomeMax: 800, heightMin: 0 });
     expect(maxOnly.incomeApplied).toBe(true);
     expect(maxOnly.matched).toBeGreaterThan(0);
-    expect(maxOnly.matched).toBeLessThan(computeEstimate(raw, { ...base, incomeMin: 0, incomeMax: 0 }).matched);
+    expect(maxOnly.matched).toBeLessThan(computeEstimate(raw, { ...base, incomeMin: 0, incomeMax: 0, heightMin: 0 }).matched);
   });
 
   it("年収「指定なし」は所得・就業状態で絞り込まず、婚姻歴までの人数を返す", () => {
-    const estimate = computeEstimate(raw, { ...base, incomeMin: 0, incomeMax: 0 });
+    const estimate = computeEstimate(raw, { ...base, incomeMin: 0, incomeMax: 0, heightMin: 0 });
     expect(estimate.incomeApplied).toBe(false);
     expect(estimate.matched).toBe(estimate.maritalCount);
     expect(estimate.matchedCorrected).toBe(estimate.maritalCount);
@@ -415,5 +416,29 @@ describe("sensitivity", () => {
     const last = ageClasses.length - 1;
     const rows = sensitivityByAge(raw, { ...base, ageFrom: last, ageTo: last });
     expect(rows.map((row) => row.key)).toEqual(["base"]);
+  });
+
+  it("身長は指定なしなら割合1、指定すると単調に減る", () => {
+    expect(heightSplit(raw, "male", "25_29", 0).rate).toBe(1);
+    const rates = [160, 165, 170, 175, 180].map(
+      (height) => heightSplit(raw, "male", "25_29", height).rate,
+    );
+    expect(rates.every((rate) => rate > 0 && rate < 1)).toBe(true);
+    for (let index = 1; index < rates.length; index += 1) {
+      expect(rates[index]).toBeLessThan(rates[index - 1]);
+    }
+    // 平均 171.2cm 前後なので、170cm 以上はおよそ半数
+    expect(rates[2]).toBeGreaterThan(0.4);
+    expect(rates[2]).toBeLessThan(0.7);
+  });
+
+  it("身長条件は人数に反映され、割合も整合する", () => {
+    const withHeight = computeEstimate(raw, { ...base, heightMin: 170 });
+    const without = computeEstimate(raw, base);
+    expect(withHeight.heightApplied).toBe(true);
+    expect(withHeight.matched).toBeLessThan(without.matched);
+    expect(withHeight.percentage).toBeCloseTo((withHeight.matched / withHeight.base) * 100, 8);
+    expect(withHeight.steps.every((step) => step.heightRate > 0 && step.heightRate <= 1)).toBe(true);
+    expect(withHeight.methods.some((method) => method.text.includes("正規分布"))).toBe(true);
   });
 });

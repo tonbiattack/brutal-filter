@@ -12,6 +12,12 @@ export const maritalStatuses = dataset.meta.maritalStatuses;
 export const INCOME_OPTIONS = [0, 200, 300, 400, 500, 600, 700, 800, 1000] as const;
 /** 年収の上限候補（万円）。0 は上限なし。 */
 export const INCOME_MAX_OPTIONS = [0, 300, 400, 500, 600, 700, 800, 1000, 1500] as const;
+/** 身長の下限候補（cm）。0 は指定なし。仮定シナリオとしてのみ使う。 */
+export const HEIGHT_OPTIONS = [0, 150, 155, 160, 165, 170, 175, 180, 185] as const;
+
+export function heightOptionLabel(min: number): string {
+  return min === 0 ? "指定なし" : `${min}cm以上`;
+}
 
 export function ageLabel(index: number): string {
   return ageClasses[index]?.label ?? "";

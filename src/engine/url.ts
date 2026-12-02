@@ -1,4 +1,4 @@
-import { ageClasses, INCOME_MAX_OPTIONS, INCOME_OPTIONS, prefectures } from "./dataset";
+import { ageClasses, HEIGHT_OPTIONS, INCOME_MAX_OPTIONS, INCOME_OPTIONS, prefectures } from "./dataset";
 import type { Conditions, Marital, Sex } from "./types";
 
 const SEXES: Sex[] = ["male", "female"];
@@ -13,6 +13,7 @@ export const DEFAULT_CONDITIONS: Conditions = {
   maritals: ["never"],
   incomeMin: 500,
   incomeMax: 0,
+  heightMin: 0,
 };
 
 /** 全国と個別都道府県が混在したら全国に畳む（全国は47都道府県の合計のため）。 */
@@ -40,6 +41,8 @@ export function serializeConditions(conditions: Conditions): string {
     "i",
     conditions.incomeMax > 0 ? `${conditions.incomeMin}-${conditions.incomeMax}` : String(conditions.incomeMin),
   );
+  const heightMin = conditions.heightMin ?? 0;
+  if (heightMin > 0) params.set("h", String(heightMin));
   return params.toString();
 }
 
@@ -104,6 +107,12 @@ export function parseConditions(search: string): Conditions {
         conditions.incomeMax = max;
       }
     }
+  }
+
+  const heightRaw = params.get("h");
+  if (heightRaw !== null) {
+    const height = Number(heightRaw);
+    if ((HEIGHT_OPTIONS as readonly number[]).includes(height)) conditions.heightMin = height;
   }
 
   return conditions;

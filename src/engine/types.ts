@@ -64,6 +64,8 @@ export interface Dataset {
     sexes: Option[];
     maritalStatuses: Option[];
     prefectures: Option[];
+    /** 性別 × 年齢階級別の身長の平均・標準偏差（2024年 国民健康・栄養調査） */
+    height: Record<Sex, Record<string, HeightStat>>;
   };
   sources: Source[];
   census: Record<string, Record<Sex, Record<string, CensusCell>>>;
@@ -84,6 +86,14 @@ export interface Conditions {
   incomeMin: number;
   /** 年収の上限（万円）。0 は上限なし。上限は未満（その階級を含まない）。 */
   incomeMax: number;
+  /** 身長の下限（cm）。0 または未指定は指定なし。仮定シナリオとしてのみ使う。 */
+  heightMin?: number;
+}
+
+export interface HeightStat {
+  mean: number;
+  sd: number;
+  n: number;
 }
 
 export interface MethodLabel {
@@ -105,6 +115,8 @@ export interface AgeStep {
   incomeRate: number;
   incomeRateCorrected: number;
   incomeRateTheoreticalMax: number;
+  /** 身長条件を満たす割合（正規分布を仮定した参考値。指定なしなら 1） */
+  heightRate: number;
   /** この年齢階級の所得分布が使えたか（false のとき matched 系は 0） */
   incomeAvailable: boolean;
   /** 所得推計ができない理由 */
@@ -132,6 +144,8 @@ export interface Estimate {
   maritalApproximated: boolean;
   /** false のとき、所得条件は適用されていない */
   incomeApplied: boolean;
+  /** true のとき、身長条件を正規分布の仮定で適用している */
+  heightApplied: boolean;
   /** 母数・婚姻歴そのものが取れない場合の理由 */
   unavailableReason: string | null;
   /** 一部の年齢階級で所得分布が使えず、年収の推計を完結できない */

@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import {
   ageClasses,
+  HEIGHT_OPTIONS,
+  heightOptionLabel,
   INCOME_MAX_OPTIONS,
   INCOME_OPTIONS,
   incomeMaxLabel,
@@ -278,6 +280,24 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
           {incomeApplied
             ? "所得不詳・無業の人は条件を満たさないものとして下限を推計します。"
             : "所得では絞り込まず、婚姻歴までの人数を返します。"}
+        </p>
+      </fieldset>
+
+      <fieldset className="field field-height">
+        <legend>身長（参考）</legend>
+        <select
+          aria-label="身長の下限"
+          value={conditions.heightMin}
+          onChange={(event) => update({ heightMin: Number(event.target.value) })}
+        >
+          {HEIGHT_OPTIONS.map((value) => (
+            <option key={value} value={value}>
+              {heightOptionLabel(value)}
+            </option>
+          ))}
+        </select>
+        <p className="field-note">
+          身長は2024年の平均値と標準偏差から正規分布を仮定して出した参考値です。実測の分布ではなく、年収との相関も考えていません。
         </p>
       </fieldset>
     </section>
