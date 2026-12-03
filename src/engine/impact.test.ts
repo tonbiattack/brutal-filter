@@ -55,3 +55,28 @@ describe("条件を1つ外したときの比較", () => {
     expect(rows.every((row) => row.reason !== null)).toBe(true);
   });
 });
+
+describe("身長の範囲と欠測", () => {
+  it("身長の範囲を1つの条件として外す", () => {
+    const rows = impactOfConditions(raw, {
+      ...base,
+      heightMin: 160,
+      heightMax: 180,
+    });
+    const height = rows.find((row) => row.key === "height");
+    expect(height?.label).toBe("160cm以上180cm未満");
+    expect(height?.available).toBe(true);
+    expect(height?.multiplier).toBeGreaterThan(1);
+  });
+
+  it("身長の統計が欠けているときは、比較の行も算出不可にする", () => {
+    const broken = structuredClone(raw);
+    delete broken.meta.height.female["30_34"];
+    const rows = impactOfConditions(broken, { ...base, heightMin: 170 });
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.available).toBe(false);
+      expect(row.reason).toBeTruthy();
+    }
+  });
+});

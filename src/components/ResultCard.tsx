@@ -1,4 +1,9 @@
-import { incomeOptionLabel, incomeRangeLabel, INCOME_OPTIONS } from "../engine/dataset";
+import {
+  heightRangeLabel,
+  incomeOptionLabel,
+  incomeRangeLabel,
+  INCOME_OPTIONS,
+} from "../engine/dataset";
 import { impactOfConditions } from "../engine/impact";
 import { sensitivityByAge, sensitivityByIncome } from "../engine/estimate";
 import {
@@ -63,10 +68,12 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
   if (conditions.incomeMin > 0 || conditions.incomeMax > 0) {
     conditionParts.push(`年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}`);
   }
-  if ((conditions.heightMin ?? 0) > 0) {
-    conditionParts.push(`身長${conditions.heightMin}cm以上`);
+  if (estimate.heightApplied) {
+    conditionParts.push(`身長${heightRangeLabel(conditions.heightMin ?? 0, conditions.heightMax ?? 0)}`);
   }
   const incomeIncomplete = estimate.incomeUnavailable;
+  const heightIncomplete = estimate.heightUnavailable;
+  const incomplete = incomeIncomplete || heightIncomplete;
   /** 所得割合を掛けた推計値は100人単位に丸める（原表の丸めに合わせる）。 */
   const rounded = (value: number) =>
     estimate.incomeApplied || estimate.heightApplied ? Math.round(value / 100) * 100 : value;
@@ -127,12 +134,12 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           {
             key: "height",
             label: "身長",
-            detail: `${conditions.heightMin ?? 0}cm以上`,
+            detail: heightRangeLabel(conditions.heightMin ?? 0, conditions.heightMax ?? 0),
             method: "仮定（正規分布）",
             value: displayedMatched,
             ratio: displayedPercentage,
             tone: "assumed" as const,
-            available: !incomeIncomplete,
+            available: !heightIncomplete,
           },
         ]
       : []),
@@ -145,25 +152,30 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
     }
   }
 
-  const impactRows = incomeIncomplete ? [] : impactOfConditions(dataset, conditions);
+  const impactRows = incomplete ? [] : impactOfConditions(dataset, conditions);
   const incomeSensitivity = sensitivityByIncome(dataset, conditions, INCOME_OPTIONS);
   const ageSensitivity = sensitivityByAge(dataset, conditions);
   const displayedCorrected = rounded(estimate.matchedCorrected);
   const displayedMax = rounded(estimate.matchedTheoreticalMax);
-  const showCorrected = !incomeIncomplete && displayedCorrected > displayedMatched;
-  const showTheoreticalMax = !incomeIncomplete && displayedMax > displayedCorrected;
+  const showCorrected = !incomplete && displayedCorrected > displayedMatched;
+  const showTheoreticalMax = !incomplete && displayedMax > displayedCorrected;
 
   return (
     <section className="result" aria-live="polite" aria-atomic="true">
-      {incomeIncomplete ? (
+      {incomplete ? (
         <>
           <p className="statement statement-quiet">
-            {subject}で、年収の条件まで含めた人数は算出できません。
+            {subject}で、
+            {heightIncomplete && !incomeIncomplete
+              ? "身長の条件まで含めた人数は算出できません。"
+              : "年収の条件まで含めた人数は算出できません。"}
           </p>
           <p className="note">
-            {estimate.incomeUnavailableReason}
+            {incomeIncomplete ? estimate.incomeUnavailableReason : null}
+            {incomeIncomplete && heightIncomplete ? <br /> : null}
+            {heightIncomplete ? estimate.heightUnavailableReason : null}
             <br />
-            母数と婚姻歴の人数は実測値ですが、一部の年齢階級で所得分布が公表されていないため、合計は出しません。
+            母数・婚姻歴{estimate.incomeApplied && !incomeIncomplete ? "・年収" : ""}までの値は保持していますが、条件をすべて満たす合計は出しません。
           </p>
         </>
       ) : (
@@ -197,7 +209,7 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
             <span className="unit">人</span>
           </dd>
         </div>
-        {incomeIncomplete ? (
+        {incomplete ? (
           <>
             <div className="stat">
               <dt>婚姻歴の条件後</dt>
@@ -206,12 +218,29 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
                 <span className="unit">人</span>
               </dd>
             </div>
-            <div className="stat">
-              <dt>年収の条件後</dt>
-              <dd>
-                <Unavailable reason={estimate.incomeUnavailableReason} />
-              </dd>
-            </div>
+            {estimate.incomeApplied ? (
+              <div className="stat">
+                <dt>年収の条件後</dt>
+                <dd>
+                  {incomeIncomplete ? (
+                    <Unavailable reason={estimate.incomeUnavailableReason} />
+                  ) : (
+                    <>
+                      {estimated(estimate.steps.reduce((sum, step) => sum + step.maritalCount * step.incomeRate, 0))}
+                      <span className="unit">人</span>
+                    </>
+                  )}
+                </dd>
+              </div>
+            ) : null}
+            {estimate.heightApplied ? (
+              <div className="stat">
+                <dt>身長の条件後</dt>
+                <dd>
+                  <Unavailable reason={estimate.heightUnavailableReason} />
+                </dd>
+              </div>
+            ) : null}
           </>
         ) : (
           <>
@@ -275,8 +304,8 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           type="button"
           className="button primary"
           onClick={onDownloadPoster}
-          disabled={incomeIncomplete}
-          title={incomeIncomplete ? "年収の推計が完結しないため画像は作成できません" : undefined}
+          disabled={incomplete}
+          title={incomplete ? "一部の条件が算出できないため画像は作成できません" : undefined}
         >
           画像を保存
         </button>

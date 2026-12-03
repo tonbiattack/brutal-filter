@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import {
   ageClasses,
+  HEIGHT_MAX_OPTIONS,
   HEIGHT_OPTIONS,
+  heightMaxOptionLabel,
   heightOptionLabel,
   INCOME_MAX_OPTIONS,
   INCOME_OPTIONS,
@@ -285,19 +287,42 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
 
       <fieldset className="field field-height">
         <legend>身長（参考）</legend>
-        <select
-          aria-label="身長の下限"
-          value={conditions.heightMin}
-          onChange={(event) => update({ heightMin: Number(event.target.value) })}
-        >
-          {HEIGHT_OPTIONS.map((value) => (
-            <option key={value} value={value}>
-              {heightOptionLabel(value)}
-            </option>
-          ))}
-        </select>
+        <div className="age-range">
+          <select
+            aria-label="身長の下限"
+            value={conditions.heightMin ?? 0}
+            onChange={(event) => {
+              const next = Number(event.target.value);
+              const max = conditions.heightMax ?? 0;
+              // 下限が上限以上になったら、上限を外す（入力途中で破綻させない）。
+              update({ heightMin: next, heightMax: max > 0 && next >= max ? 0 : max });
+            }}
+          >
+            {HEIGHT_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {heightOptionLabel(value)}
+              </option>
+            ))}
+          </select>
+          <span className="range-sep">〜</span>
+          <select
+            aria-label="身長の上限"
+            value={conditions.heightMax ?? 0}
+            onChange={(event) => {
+              const next = Number(event.target.value);
+              const min = conditions.heightMin ?? 0;
+              update({ heightMax: next, heightMin: min > 0 && next > 0 && next <= min ? 0 : min });
+            }}
+          >
+            {HEIGHT_MAX_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {heightMaxOptionLabel(value)}
+              </option>
+            ))}
+          </select>
+        </div>
         <p className="field-note">
-          身長は2024年の平均値と標準偏差から正規分布を仮定して出した参考値です。実測の分布ではなく、年収との相関も考えていません。
+          身長は2024年の平均値と標準偏差から正規分布を仮定して範囲に入る割合を出した参考値です。実測の分布ではなく、年収との相関も考えていません。
         </p>
       </fieldset>
     </section>

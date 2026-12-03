@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ComparisonPanel } from "./components/ComparisonPanel";
 import { FilterPanel } from "./components/FilterPanel";
 import { ResultCard } from "./components/ResultCard";
 import { dataset } from "./engine/dataset";
 import { computeEstimate } from "./engine/estimate";
 import { downloadPoster, type PosterTheme } from "./engine/poster";
-import { currentUrl, DEFAULT_CONDITIONS, parseConditions } from "./engine/url";
+import {
+  currentUrl,
+  DEFAULT_CONDITIONS,
+  MAX_SCENARIOS,
+  parseConditions,
+  parseScenarioList,
+  type Scenario,
+} from "./engine/url";
 import type { Conditions } from "./engine/types";
 
 type Theme = PosterTheme;
 
 const THEME_KEY = "brutal-filter-theme";
+const SCENARIO_KEY = "brutal-filter-scenarios";
 
 function initialTheme(): Theme {
   const stored = localStorage.getItem(THEME_KEY);
@@ -17,10 +26,35 @@ function initialTheme(): Theme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+function initialScenarios(): Scenario[] {
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = parseScenarioList(params);
+  if (fromUrl.length > 0) return fromUrl;
+  try {
+    const raw = localStorage.getItem(SCENARIO_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .slice(0, MAX_SCENARIOS)
+      .map((item, index) => {
+        const scenario = item as Partial<Scenario>;
+        return {
+          id: typeof scenario.id === "string" ? scenario.id : `local-${index}`,
+          name: typeof scenario.name === "string" ? scenario.name : `条件${index + 1}`,
+          conditions: { ...DEFAULT_CONDITIONS, ...(scenario.conditions ?? {}) },
+        } satisfies Scenario;
+      });
+  } catch {
+    return [];
+  }
+}
+
 export function App() {
   const [conditions, setConditions] = useState<Conditions>(() =>
     parseConditions(window.location.search),
   );
+  const [scenarios, setScenarios] = useState<Scenario[]>(initialScenarios);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [copied, setCopied] = useState(false);
 
@@ -32,12 +66,20 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    const url = currentUrl(conditions);
+    try {
+      localStorage.setItem(SCENARIO_KEY, JSON.stringify(scenarios));
+    } catch {
+      // 保存できない環境（プライベートモード等）ではURLだけに残す
+    }
+  }, [scenarios]);
+
+  useEffect(() => {
+    const url = currentUrl(conditions, scenarios);
     window.history.replaceState(null, "", url);
-  }, [conditions]);
+  }, [conditions, scenarios]);
 
   const copyUrl = useCallback(() => {
-    const url = currentUrl(conditions);
+    const url = currentUrl(conditions, scenarios);
     const markCopied = () => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
@@ -68,7 +110,7 @@ export function App() {
       fallback();
       markCopied();
     }
-  }, [conditions]);
+  }, [conditions, scenarios]);
 
   return (
     <div className="app">
@@ -106,6 +148,33 @@ export function App() {
           onDownloadPoster={() => downloadPoster(estimate, theme)}
         />
       </main>
+
+      <ComparisonPanel
+        dataset={dataset}
+        current={conditions}
+        scenarios={scenarios}
+        maxScenarios={MAX_SCENARIOS}
+        onAdd={() =>
+          setScenarios((currentScenarios) =>
+            currentScenarios.length >= MAX_SCENARIOS
+              ? currentScenarios
+              : [
+                  ...currentScenarios,
+                  {
+                    id: `s${Date.now()}`,
+                    name: `条件${currentScenarios.length + 1}`,
+                    conditions: { ...conditions },
+                  },
+                ],
+          )
+        }
+        onRemove={(id) => setScenarios((list) => list.filter((scenario) => scenario.id !== id))}
+        onApply={(id) => {
+          if (id === "current") return;
+          const scenario = scenarios.find((item) => item.id === id);
+          if (scenario) setConditions({ ...scenario.conditions });
+        }}
+      />
 
       <section className="method" aria-labelledby="method-heading">
         <h2 id="method-heading">推計の方法と限界</h2>
@@ -173,7 +242,13 @@ export function App() {
           <li>
             <span>
               <strong>身長（参考）</strong>
-              令和6年国民健康・栄養調査の性別・年齢階級別の平均値と標準偏差から、正規分布を仮定して「その身長以上」の割合を出しています。実測の身長分布ではなく、年収や婚姻歴との相関も考えていないため、参考の仮定シナリオとして扱ってください。
+              令和6年国民健康・栄養調査の性別・年齢階級別の平均値と標準偏差から、正規分布を仮定して「指定した範囲に入る」割合を出しています（例: 170cm以上、160cm以上175cm未満）。実測の身長分布ではなく、年収や婚姻歴との相関も考えていないため、参考の仮定シナリオとして扱ってください。平均値・標準偏差が公表されていない年齢階級が含まれる場合は、身長を含む合計を「算出不可」とし、0人とは表示しません。
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>条件セットの比較</strong>
+              保存した条件セット（最大3つ）と、いまの条件を並べて人数・母数・割合を比べます。母数が異なる条件どうしの差は、その条件だけの効果ではありません。保存内容はこのブラウザの localStorage とURL（scパラメータ）にだけ置き、サーバーには送りません。
             </span>
           </li>
           <li>

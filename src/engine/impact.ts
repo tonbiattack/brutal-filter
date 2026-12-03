@@ -1,4 +1,4 @@
-import { ageClasses, prefectureListLabel } from "./dataset";
+import { ageClasses, heightRangeLabel, prefectureListLabel } from "./dataset";
 import { ageRangeLabel, computeEstimate } from "./estimate";
 import type { Conditions, Dataset } from "./types";
 
@@ -83,18 +83,21 @@ export function impactOfConditions(dataset: Dataset, conditions: Conditions): Im
     });
   }
 
-  if ((conditions.heightMin ?? 0) > 0) {
+  const heightMin = conditions.heightMin ?? 0;
+  const heightMax = conditions.heightMax ?? 0;
+  if (heightMin > 0 || heightMax > 0) {
     relaxations.push({
       key: "height",
-      label: `${conditions.heightMin}cm以上`,
+      label: heightRangeLabel(heightMin, heightMax),
       relaxedLabel: "身長の指定なし",
-      next: { ...conditions, heightMin: 0 },
+      next: { ...conditions, heightMin: 0, heightMax: 0 },
     });
   }
 
   const rows = relaxations.map((relaxation) => {
     const relaxed = computeEstimate(dataset, relaxation.next);
-    const available = currentComplete && relaxed.unavailableReason === null && !relaxed.incomeUnavailable;
+    // 現在の条件と外した条件の両方が完結しているときだけ比較する。
+    const available = currentComplete && relaxed.complete;
     const matched = available ? relaxed.matched : 0;
     return {
       key: relaxation.key,
@@ -108,8 +111,10 @@ export function impactOfConditions(dataset: Dataset, conditions: Conditions): Im
         ? null
         : (current.unavailableReason ??
           current.incomeUnavailableReason ??
+          current.heightUnavailableReason ??
           relaxed.unavailableReason ??
-          relaxed.incomeUnavailableReason),
+          relaxed.incomeUnavailableReason ??
+          relaxed.heightUnavailableReason),
       binding: false,
     };
   });

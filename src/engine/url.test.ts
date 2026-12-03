@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ageClasses } from "./dataset";
-import { DEFAULT_CONDITIONS, parseConditions, serializeConditions } from "./url";
+import { DEFAULT_CONDITIONS, parseConditions, parseScenarioList, serializeConditions } from "./url";
 
 describe("URL の条件", () => {
   it("条件をクエリにして戻すと同じ条件になる", () => {
@@ -89,5 +89,49 @@ describe("URL の条件", () => {
 
   it("クエリが無ければ既定値", () => {
     expect(parseConditions("")).toEqual(DEFAULT_CONDITIONS);
+  });
+});
+
+describe("身長の範囲と比較用の条件セット", () => {
+  it("旧形式の h=170 は下限だけとして読む", () => {
+    const parsed = parseConditions("?h=170");
+    expect(parsed.heightMin).toBe(170);
+    expect(parsed.heightMax).toBe(0);
+  });
+
+  it("h=160-180 は範囲として読み、往復できる", () => {
+    const conditions = { ...DEFAULT_CONDITIONS, heightMin: 160, heightMax: 180 };
+    const query = serializeConditions(conditions);
+    expect(query).toContain("h=160-180");
+    const parsed = parseConditions(`?${query}`);
+    expect(parsed.heightMin).toBe(160);
+    expect(parsed.heightMax).toBe(180);
+  });
+
+  it("h=-180 は上限だけとして読む", () => {
+    const parsed = parseConditions("?h=-180");
+    expect(parsed.heightMin).toBe(0);
+    expect(parsed.heightMax).toBe(180);
+  });
+
+  it("上下限が逆転したら入れ替え、選択肢にない値は無視する", () => {
+    expect(parseConditions("?h=180-160").heightMin).toBe(160);
+    expect(parseConditions("?h=180-160").heightMax).toBe(180);
+    expect(parseConditions("?h=163").heightMin).toBe(0);
+    expect(parseConditions("?h=abc").heightMax).toBe(0);
+  });
+
+  it("比較用の条件セットをURLから復元する", () => {
+    const first = { ...DEFAULT_CONDITIONS, sex: "female" as const, incomeMin: 300 };
+    const second = { ...DEFAULT_CONDITIONS, prefectures: ["13000"], heightMin: 170 };
+    const params = new URLSearchParams(
+      `sc=${encodeURIComponent(serializeConditions(first))}&sc=${encodeURIComponent(serializeConditions(second))}`,
+    );
+    const list = parseScenarioList(params);
+    expect(list).toHaveLength(2);
+    expect(list[0].conditions.sex).toBe("female");
+    expect(list[0].conditions.incomeMin).toBe(300);
+    expect(list[1].conditions.prefectures).toEqual(["13000"]);
+    expect(list[1].conditions.heightMin).toBe(170);
   });
 });

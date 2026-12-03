@@ -1,4 +1,4 @@
-import { incomeRangeLabel } from "./dataset";
+import { heightRangeLabel, incomeRangeLabel } from "./dataset";
 import {
   formatEstimatedCount,
   formatJapaneseCount,
@@ -58,7 +58,7 @@ async function ensureFonts(): Promise<void> {
  */
 export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Promise<void> {
   // 算出不可の推計を「0人」や部分集計として画像化しない。
-  if (estimate.unavailableReason || estimate.incomeUnavailable) return;
+  if (estimate.unavailableReason || !estimate.complete) return;
   await ensureFonts();
 
   const palette = PALETTE[theme];
@@ -108,7 +108,11 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
   if (conditions.incomeMin > 0 || conditions.incomeMax > 0) {
     claimParts.push(`年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}`);
   }
-  if ((conditions.heightMin ?? 0) > 0) claimParts.push(`身長${conditions.heightMin}cm以上`);
+  if (estimate.heightApplied) {
+    claimParts.push(
+      `身長${heightRangeLabel(conditions.heightMin ?? 0, conditions.heightMax ?? 0)}`,
+    );
+  }
   const claimLineTwo =
     claimParts.length > 0 ? `${claimParts.join("・")}に当てはまる人は` : "当てはまる人は";
 
@@ -150,7 +154,13 @@ export async function downloadPoster(estimate: Estimate, theme: PosterTheme): Pr
     { label: "母数", value: formatJapaneseCount(estimate.base) },
     { label: "婚姻歴の条件後", value: formatJapaneseCount(estimate.maritalCount) },
     {
-      label: estimate.incomeApplied ? `年収${estimate.incomeLabel}の条件後` : "年収の指定なし",
+      label: estimate.heightApplied
+        ? estimate.incomeApplied
+          ? "年収・身長の条件後"
+          : "身長の条件後"
+        : estimate.incomeApplied
+          ? `年収${estimate.incomeLabel}の条件後`
+          : "年収の指定なし",
       value: estimate.incomeApplied
         ? formatEstimatedCount(estimate.matched)
         : formatJapaneseCount(estimate.matched),

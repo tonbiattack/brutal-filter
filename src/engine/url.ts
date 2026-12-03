@@ -5,6 +5,15 @@ const SEXES: Sex[] = ["male", "female"];
 const MARITALS: Marital[] = ["any", "never", "married", "widowed", "divorced"];
 const INCOME_LIMIT = 2000;
 
+export interface Scenario {
+  id: string;
+  name: string;
+  conditions: Conditions;
+}
+
+/** 比較に保存できる条件セットの上限。 */
+export const MAX_SCENARIOS = 3;
+
 export const DEFAULT_CONDITIONS: Conditions = {
   sex: "male",
   ageFrom: 2,
@@ -14,6 +23,7 @@ export const DEFAULT_CONDITIONS: Conditions = {
   incomeMin: 500,
   incomeMax: 0,
   heightMin: 0,
+  heightMax: 0,
 };
 
 /** 全国と個別都道府県が混在したら全国に畳む（全国は47都道府県の合計のため）。 */
@@ -42,7 +52,10 @@ export function serializeConditions(conditions: Conditions): string {
     conditions.incomeMax > 0 ? `${conditions.incomeMin}-${conditions.incomeMax}` : String(conditions.incomeMin),
   );
   const heightMin = conditions.heightMin ?? 0;
-  if (heightMin > 0) params.set("h", String(heightMin));
+  const heightMax = conditions.heightMax ?? 0;
+  if (heightMin > 0 && heightMax > 0) params.set("h", `${heightMin}-${heightMax}`);
+  else if (heightMin > 0) params.set("h", String(heightMin));
+  else if (heightMax > 0) params.set("h", `-${heightMax}`);
   return params.toString();
 }
 
@@ -58,6 +71,20 @@ function parseIncome(raw: string | null): { min: number; max: number } {
     // 逆転・同値の指定は寛容に解釈する（同値は下限のみ）。
     return min > max ? { min: max, max: min } : { min, max: 0 };
   }
+  return { min, max };
+}
+
+/** h=170 / h=160-180 / h=-180 を解釈する。旧形式（下限のみ）も受け付ける。 */
+function parseHeight(raw: string | null): { min: number; max: number } {
+  if (raw === null) return { min: Number.NaN, max: 0 };
+  const allowed = HEIGHT_OPTIONS as readonly number[];
+  const valid = (value: number) => Number.isFinite(value) && value >= 0 && value <= 200 && allowed.includes(value);
+  const [minRaw, maxRaw] = raw.split("-");
+  const min = minRaw === "" ? 0 : Number(minRaw);
+  const max = maxRaw === undefined || maxRaw === "" ? 0 : Number(maxRaw);
+  if (!valid(min) || (max > 0 && !valid(max))) return { min: Number.NaN, max: 0 };
+  if (max > 0 && min > max) return { min: max, max: min };
+  if (max > 0 && min === max) return { min, max: 0 };
   return { min, max };
 }
 
@@ -109,16 +136,33 @@ export function parseConditions(search: string): Conditions {
     }
   }
 
-  const heightRaw = params.get("h");
-  if (heightRaw !== null) {
-    const height = Number(heightRaw);
-    if ((HEIGHT_OPTIONS as readonly number[]).includes(height)) conditions.heightMin = height;
+  const { min: heightMin, max: heightMax } = parseHeight(params.get("h"));
+  if (Number.isFinite(heightMin)) {
+    conditions.heightMin = heightMin;
+    conditions.heightMax = heightMax;
   }
 
   return conditions;
 }
 
-export function currentUrl(conditions: Conditions): string {
+export function currentUrl(conditions: Conditions, scenarios: Scenario[] = []): string {
   const { origin, pathname } = window.location;
-  return `${origin}${pathname}?${serializeConditions(conditions)}`;
+  const query = serializeConditions(conditions);
+  const extra = scenarios
+    .slice(0, MAX_SCENARIOS)
+    .map((scenario) => `sc=${encodeURIComponent(serializeConditions(scenario.conditions))}`)
+    .join("&");
+  return `${origin}${pathname}?${query}${extra ? `&${extra}` : ""}`;
+}
+
+/** 比較用の条件セットをURLから復元する。壊れた値は既定条件に丸める。 */
+export function parseScenarioList(params: URLSearchParams): Scenario[] {
+  return params
+    .getAll("sc")
+    .slice(0, MAX_SCENARIOS)
+    .map((raw, index) => ({
+      id: `url-${index}`,
+      name: `条件${index + 1}`,
+      conditions: parseConditions(raw),
+    }));
 }

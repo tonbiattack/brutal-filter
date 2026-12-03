@@ -1,4 +1,10 @@
-import { ageClasses, incomeClasses, incomeRangeLabel, prefectureListLabel } from "./dataset";
+import {
+  ageClasses,
+  heightRangeLabel,
+  incomeClasses,
+  incomeRangeLabel,
+  prefectureListLabel,
+} from "./dataset";
 import type { AgeStep, CensusCell, Conditions, Dataset, Estimate, IncomeClass, Marital, Sex } from "./types";
 
 /** 国勢調査の年齢階級 → 就業構造基本調査の年齢区分（75歳以上は1区分）。 */
@@ -101,14 +107,20 @@ export interface HeightSplit {
   unavailableReason?: string;
 }
 
-/** 仮定シナリオ: 平均値と標準偏差から、指定した身長以上になる割合を正規分布で近似する。 */
+/** 仮定シナリオ: 平均値と標準偏差から、指定した身長の範囲に入る割合を正規分布で近似する。 */
 export function heightSplit(
   dataset: Dataset,
   sex: Sex,
   ageCode: string,
   heightMin: number,
+  heightMax = 0,
 ): HeightSplit {
-  if (heightMin <= 0) return { rate: 1, mean: 0, sd: 0, available: true };
+  const min = Math.max(0, Math.floor(heightMin || 0));
+  let max = Math.max(0, Math.floor(heightMax || 0));
+  // 上下限が逆転している場合は入れ替える（UI 側でも防ぐが、計算側でも破綻させない）。
+  if (max > 0 && min > 0 && max < min) max = min;
+  if (min <= 0 && max <= 0) return { rate: 1, mean: 0, sd: 0, available: true };
+
   const stat = dataset.meta.height[sex]?.[ageCode];
   if (!stat || stat.n <= 0 || stat.sd <= 0) {
     return {
@@ -119,8 +131,13 @@ export function heightSplit(
       unavailableReason: "この性別・年齢の身長の平均・標準偏差が公表されていません。",
     };
   }
+
+  // P(min <= X < max) = P(X >= min) − P(X >= max)
+  const upperTailMin = min > 0 ? normalSurvival(min, stat.mean, stat.sd) : 1;
+  const upperTailMax = max > 0 ? normalSurvival(max, stat.mean, stat.sd) : 0;
+  const rate = Math.min(1, Math.max(0, upperTailMin - upperTailMax));
   return {
-    rate: normalSurvival(heightMin, stat.mean, stat.sd),
+    rate,
     mean: stat.mean,
     sd: stat.sd,
     available: true,
@@ -255,8 +272,13 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
   const methodNotes: Estimate["methods"] = [];
   const maritalApproximated = hasApproximatedMarital(maritals);
   const incomeApplied = incomeMin > 0 || incomeMax > 0;
-  const heightMin = conditions.heightMin ?? 0;
-  const heightApplied = heightMin > 0;
+  const heightApplied =
+    (conditions.heightMin ?? 0) > 0 || (conditions.heightMax ?? 0) > 0;
+  // 上下限が逆転していたら入れ替える（UI・URL側でも正規化するが、計算側でも破綻させない）。
+  const rawMin = Math.max(0, conditions.heightMin ?? 0);
+  const rawMax = Math.max(0, conditions.heightMax ?? 0);
+  const heightMin = rawMax > 0 && rawMin > rawMax ? rawMax : rawMin;
+  const heightMax = rawMax > 0 && rawMin > rawMax ? rawMin : rawMax;
 
   const steps: AgeStep[] = [];
   let baseTotal = 0;
@@ -266,6 +288,7 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
   let matchedMaxTotal = 0;
   const baseUnavailableReasons: string[] = [];
   let incomeUnavailableReason: string | null = null;
+  let heightUnavailableReason: string | null = null;
   let oldestIncomeApproximation = false;
 
   for (let index = ageFrom; index <= ageTo; index += 1) {
@@ -274,9 +297,6 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
 
     let base = 0;
     let maritalCount = 0;
-    let matched = 0;
-    let matchedCorrected = 0;
-    let matchedMax = 0;
     let missingCensus = false;
 
     for (const prefecture of prefectures) {
@@ -298,78 +318,74 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     baseTotal += base;
     maritalTotal += maritalCount;
 
-    const height = heightSplit(dataset, sex, age.code, heightMin);
-    const heightRate = height.available ? height.rate : 1;
-
-    if (!incomeApplied) {
-      const matchedByHeight = maritalCount * heightRate;
-      matchedTotal += matchedByHeight;
-      matchedCorrectedTotal += matchedByHeight;
-      matchedMaxTotal += matchedByHeight;
-      steps.push({
-        ageCode: age.code,
-        ageLabel: age.label,
-        base,
-        maritalCount,
-        matched: matchedByHeight,
-        matchedCorrected: matchedByHeight,
-        matchedTheoreticalMax: matchedByHeight,
-        incomeRate: 1,
-        incomeRateCorrected: 1,
-        incomeRateTheoreticalMax: 1,
-        heightRate,
-        incomeAvailable: true,
-        incomeUnavailableReason: null,
-      });
-      continue;
+    const height = heightSplit(dataset, sex, age.code, heightMin, heightMax);
+    const heightOk = height.available;
+    if (heightApplied && !heightOk) {
+      heightUnavailableReason =
+        heightUnavailableReason ??
+        `${age.label}：${height.unavailableReason ?? "身長の平均・標準偏差が公表されていません。"}`;
     }
 
-    let ageReason: string | null = null;
-    let rateWeighted = 0;
-    let correctedWeighted = 0;
-    let maxWeighted = 0;
-    for (const prefecture of prefectures) {
-      const cell = dataset.census[prefecture]?.[sex]?.[age.code];
-      if (!cell) continue;
-      const split = incomeSplit(dataset, prefecture, sex, age.code, maritals, incomeMin, incomeMax);
-      if (!split.available) {
-        ageReason = split.unavailableReason ?? `${age.label}の所得分布が公表されていません。`;
-        break;
+    // 所得条件は身長の可否と独立に計算し、年収までの有効な推計として保持する。
+    let incomeOk = true;
+    let ageIncomeReason: string | null = null;
+    let rateSum = maritalCount;
+    let correctedSum = maritalCount;
+    let maxSum = maritalCount;
+    let incomeRate = 1;
+    let incomeRateCorrected = 1;
+    let incomeRateMax = 1;
+
+    if (incomeApplied) {
+      let rateWeighted = 0;
+      let correctedWeighted = 0;
+      let maxWeighted = 0;
+      for (const prefecture of prefectures) {
+        const cell = dataset.census[prefecture]?.[sex]?.[age.code];
+        if (!cell) continue;
+        const split = incomeSplit(dataset, prefecture, sex, age.code, maritals, incomeMin, incomeMax);
+        if (!split.available) {
+          ageIncomeReason = split.unavailableReason ?? `${age.label}の所得分布が公表されていません。`;
+          break;
+        }
+        const prefMarital = maritalCountOf(cell, maritals);
+        rateWeighted += prefMarital * split.rate;
+        correctedWeighted += prefMarital * split.rateCorrected;
+        maxWeighted += prefMarital * split.rateTheoreticalMax;
+        if (AGE_TO_ESTAT[age.code] === "13") oldestIncomeApproximation = true;
       }
-      const prefMarital = maritalCountOf(cell, maritals);
-      matched += prefMarital * split.rate * heightRate;
-      matchedCorrected += prefMarital * split.rateCorrected * heightRate;
-      matchedMax += prefMarital * split.rateTheoreticalMax * heightRate;
-      rateWeighted += prefMarital * split.rate;
-      correctedWeighted += prefMarital * split.rateCorrected;
-      maxWeighted += prefMarital * split.rateTheoreticalMax;
-      if (AGE_TO_ESTAT[age.code] === "13") oldestIncomeApproximation = true;
+
+      if (ageIncomeReason) {
+        incomeOk = false;
+        incomeUnavailableReason = incomeUnavailableReason ?? `${age.label}：${ageIncomeReason}`;
+        rateSum = 0;
+        correctedSum = 0;
+        maxSum = 0;
+        incomeRate = 0;
+        incomeRateCorrected = 0;
+        incomeRateMax = 0;
+      } else {
+        rateSum = rateWeighted;
+        correctedSum = correctedWeighted;
+        maxSum = maxWeighted;
+        incomeRate = maritalCount > 0 ? rateWeighted / maritalCount : 0;
+        incomeRateCorrected = maritalCount > 0 ? correctedWeighted / maritalCount : 0;
+        incomeRateMax = maritalCount > 0 ? maxWeighted / maritalCount : 0;
+      }
     }
 
-    if (ageReason) {
-      // この年齢だけ所得推計ができない。部分集計を完全な答えとして扱わない。
-      incomeUnavailableReason = incomeUnavailableReason ?? `${age.label}：${ageReason}`;
-      steps.push({
-        ageCode: age.code,
-        ageLabel: age.label,
-        base,
-        maritalCount,
-        matched: 0,
-        matchedCorrected: 0,
-        matchedTheoreticalMax: 0,
-        incomeRate: 0,
-        incomeRateCorrected: 0,
-        incomeRateTheoreticalMax: 0,
-        heightRate,
-        incomeAvailable: false,
-        incomeUnavailableReason: ageReason,
-      });
-      continue;
-    }
+    // 身長か所得のどちらかが欠測なら、その年齢は合計に入れない（0人と誤読させない）。
+    const ageComplete = heightOk && incomeOk;
+    const factor = ageComplete ? height.rate : 0;
+    const matched = rateSum * factor;
+    const matchedCorrected = correctedSum * factor;
+    const matchedMax = maxSum * factor;
 
-    matchedTotal += matched;
-    matchedCorrectedTotal += matchedCorrected;
-    matchedMaxTotal += matchedMax;
+    if (ageComplete) {
+      matchedTotal += matched;
+      matchedCorrectedTotal += matchedCorrected;
+      matchedMaxTotal += matchedMax;
+    }
 
     steps.push({
       ageCode: age.code,
@@ -379,16 +395,19 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
       matched,
       matchedCorrected,
       matchedTheoreticalMax: matchedMax,
-      incomeRate: maritalCount > 0 ? rateWeighted / maritalCount : 0,
-      incomeRateCorrected: maritalCount > 0 ? correctedWeighted / maritalCount : 0,
-      incomeRateTheoreticalMax: maritalCount > 0 ? maxWeighted / maritalCount : 0,
-      heightRate,
-      incomeAvailable: true,
-      incomeUnavailableReason: null,
+      incomeRate,
+      incomeRateCorrected,
+      incomeRateTheoreticalMax: incomeRateMax,
+      heightRate: heightOk ? height.rate : 0,
+      heightAvailable: heightOk,
+      heightUnavailableReason: heightOk ? null : (height.unavailableReason ?? null),
+      incomeAvailable: incomeOk,
+      incomeUnavailableReason: ageIncomeReason,
     });
   }
 
   const incomeUnavailable = incomeUnavailableReason !== null;
+  const heightUnavailable = heightUnavailableReason !== null;
 
   let unavailableReason: string | null = null;
   if (baseTotal === 0) {
@@ -396,7 +415,7 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
   }
 
   const pct = (value: number) => (baseTotal > 0 ? (value / baseTotal) * 100 : 0);
-  const complete = unavailableReason === null && !incomeUnavailable;
+  const complete = unavailableReason === null && !incomeUnavailable && !heightUnavailable;
 
   methodNotes.push({
     kind: "measured",
@@ -440,8 +459,14 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
   if (heightApplied) {
     methodNotes.push({
       kind: "assumed",
-      text: `身長条件は、令和6年国民健康・栄養調査の性別・年齢階級別の平均値と標準偏差から、正規分布を仮定して割合を出した参考値です（${heightMin}cm以上）。実測の身長分布ではなく、年収・婚姻歴との相関も考慮していません。`,
+      text: `身長条件は、令和6年国民健康・栄養調査の性別・年齢階級別の平均値と標準偏差から、正規分布を仮定して範囲に入る割合を出した参考値です（${heightRangeLabel(heightMin, heightMax)}）。実測の身長分布ではなく、年収・婚姻歴との相関も考慮していません。`,
     });
+    if (heightUnavailable) {
+      methodNotes.push({
+        kind: "unavailable",
+        text: `一部の年齢階級で身長の平均・標準偏差が使えないため、身長を含む合計は算出できません（${heightUnavailableReason}）。`,
+      });
+    }
   }
   methodNotes.push({
     kind: "assumed",
@@ -469,6 +494,8 @@ export function computeEstimate(dataset: Dataset, conditions: Conditions): Estim
     unavailableReason,
     incomeUnavailable,
     incomeUnavailableReason,
+    heightUnavailable,
+    heightUnavailableReason,
     complete,
     methods: methodNotes,
   };
@@ -487,7 +514,7 @@ export function sensitivityByIncome(
       matched: estimate.matched,
       percentage: estimate.percentage,
       available: estimate.complete,
-      reason: estimate.unavailableReason ?? estimate.incomeUnavailableReason,
+      reason: estimate.unavailableReason ?? estimate.incomeUnavailableReason ?? estimate.heightUnavailableReason,
     };
   });
 }
@@ -528,7 +555,7 @@ export function sensitivityByAge(
       matched: estimate.matched,
       percentage: estimate.percentage,
       available: estimate.complete,
-      reason: estimate.unavailableReason ?? estimate.incomeUnavailableReason,
+      reason: estimate.unavailableReason ?? estimate.incomeUnavailableReason ?? estimate.heightUnavailableReason,
     };
   });
 }

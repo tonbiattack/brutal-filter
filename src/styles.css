@@ -1058,3 +1058,140 @@ select:hover {
     transition: none;
   }
 }
+
+/* 条件セットの比較。表は罫線だけで、カードにはしない。 */
+.compare {
+  margin-top: 72px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rule);
+}
+
+.compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.compare-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.ghost-button {
+  padding: 9px 14px;
+  min-height: 40px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.ghost-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ghost-button:disabled {
+  color: var(--text-mute);
+  border-color: var(--rule);
+  cursor: not-allowed;
+}
+
+.compare-hint,
+.compare-note {
+  margin-top: 10px;
+  max-width: 58em;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-mute);
+}
+
+.compare-note {
+  margin-top: 14px;
+}
+
+.table-scroll {
+  margin-top: 20px;
+  overflow-x: auto;
+}
+
+.compare-table {
+  min-width: 720px;
+}
+
+.compare-table th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.scenario-name {
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 15px;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.scenario-name:hover {
+  text-decoration-color: var(--accent);
+  color: var(--accent);
+}
+
+.scenario-conditions {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-mute);
+}
+
+.compare-table .delta-up {
+  color: var(--accent);
+}
+
+.compare-table .delta-down {
+  color: var(--text-mute);
+}
+
+.icon-button {
+  padding: 6px 8px;
+  min-height: 32px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--text-mute);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

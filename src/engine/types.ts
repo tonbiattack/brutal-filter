@@ -86,8 +86,10 @@ export interface Conditions {
   incomeMin: number;
   /** 年収の上限（万円）。0 は上限なし。上限は未満（その階級を含まない）。 */
   incomeMax: number;
-  /** 身長の下限（cm）。0 または未指定は指定なし。仮定シナリオとしてのみ使う。 */
+  /** 身長の下限（cm）。0 または未指定は下限なし。仮定シナリオとしてのみ使う。 */
   heightMin?: number;
+  /** 身長の上限（cm・未満）。0 または未指定は上限なし。 */
+  heightMax?: number;
 }
 
 export interface HeightStat {
@@ -117,6 +119,10 @@ export interface AgeStep {
   incomeRateTheoreticalMax: number;
   /** 身長条件を満たす割合（正規分布を仮定した参考値。指定なしなら 1） */
   heightRate: number;
+  /** この年齢階級の身長の平均・標準偏差が使えたか */
+  heightAvailable: boolean;
+  /** 身長推計ができない理由 */
+  heightUnavailableReason: string | null;
   /** この年齢階級の所得分布が使えたか（false のとき matched 系は 0） */
   incomeAvailable: boolean;
   /** 所得推計ができない理由 */
@@ -152,6 +158,10 @@ export interface Estimate {
   incomeUnavailable: boolean;
   /** 所得推計が完結できない理由（最初の該当年齢） */
   incomeUnavailableReason: string | null;
+  /** 一部の年齢階級で身長の平均・標準偏差が使えず、身長の推計を完結できない */
+  heightUnavailable: boolean;
+  /** 身長推計が完結できない理由（最初の該当年齢） */
+  heightUnavailableReason: string | null;
   /** 完結した推計か（画面・共有画像で数字を出してよいか） */
   complete: boolean;
   methods: MethodLabel[];

@@ -442,3 +442,58 @@ describe("sensitivity", () => {
     expect(withHeight.methods.some((method) => method.text.includes("正規分布"))).toBe(true);
   });
 });
+
+describe("身長条件の欠測と範囲", () => {
+  it("身長の統計がない年齢では、条件を黙って無視せず算出不可として伝播する", () => {
+    const broken = structuredClone(raw);
+    delete broken.meta.height.female["30_34"];
+    const estimate = computeEstimate(broken, {
+      ...base,
+      sex: "female",
+      heightMin: 170,
+      incomeMin: 0,
+    });
+    expect(estimate.heightUnavailable).toBe(true);
+    expect(estimate.heightUnavailableReason).toContain("30");
+    expect(estimate.complete).toBe(false);
+    // 母数と婚姻歴は実測値として保持し、身長で黙って落とさない
+    expect(estimate.base).toBeGreaterThan(0);
+    expect(estimate.maritalCount).toBeGreaterThan(0);
+    // 欠けた年齢だけ合計から外し、部分集計を完全な答えとして扱わない
+    expect(estimate.matched).toBeLessThan(estimate.maritalCount);
+    const brokenStep = estimate.steps.find((step) => step.ageCode === "30_34");
+    expect(brokenStep?.heightAvailable).toBe(false);
+    expect(brokenStep?.matched).toBe(0);
+  });
+
+  it("身長条件を指定していなければ、統計がなくても算出は完結する", () => {
+    const broken = structuredClone(raw);
+    delete broken.meta.height.male["25_29"];
+    const estimate = computeEstimate(broken, { ...base, heightMin: 0, incomeMin: 0 });
+    expect(estimate.heightUnavailable).toBe(false);
+    expect(estimate.complete).toBe(true);
+  });
+
+  it("身長の範囲指定は、下限だけの指定より狭い割合になる", () => {
+    const onlyMin = heightSplit(raw, "male", "25_29", 165);
+    const range = heightSplit(raw, "male", "25_29", 165, 175);
+    expect(onlyMin.available).toBe(true);
+    expect(range.available).toBe(true);
+    expect(range.rate).toBeGreaterThan(0);
+    expect(range.rate).toBeLessThan(onlyMin.rate);
+  });
+
+  it("誰も入らない範囲は0人として扱い、算出不可とは区別する", () => {
+    const estimate = computeEstimate(raw, { ...base, heightMin: 250, incomeMin: 0 });
+    expect(estimate.complete).toBe(true);
+    expect(estimate.matched).toBe(0);
+    expect(estimate.unavailableReason).toBeNull();
+    expect(estimate.heightUnavailable).toBe(false);
+  });
+
+  it("上下限が逆転していても入れ替えて計算する", () => {
+    const normal = computeEstimate(raw, { ...base, heightMin: 160, heightMax: 180, incomeMin: 0 });
+    const reversed = computeEstimate(raw, { ...base, heightMin: 180, heightMax: 160, incomeMin: 0 });
+    expect(reversed.matched).toBeCloseTo(normal.matched, 6);
+  });
+});
