@@ -1121,6 +1121,8 @@ select:hover {
 .table-scroll {
   margin-top: 20px;
   overflow-x: auto;
+  /* スクロール領域の幅が文書全体に漏れて横スクロールしないようにする */
+  contain: paint;
 }
 
 .compare-table {
