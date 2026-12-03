@@ -1,0 +1,108 @@
+# Brutal Filter
+
+[![deploy](https://github.com/tonbiattack/brutal-filter/actions/workflows/deploy.yml/badge.svg)](https://github.com/tonbiattack/brutal-filter/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+[日本語版 README はこちら](README.md)
+
+**How many people in Japan meet your partner preferences?**
+
+Brutal Filter estimates, from official Japanese statistics, how many people match a set of conditions: age range, prefecture, marital status, income, and height. The result is a population estimate — not the number of people you will meet, and not a probability of marriage.
+
+**[Open the app →](https://tonbiattack.github.io/brutal-filter/)**
+
+![Brutal Filter screen: filters on the left, and a result saying 123,100 women aged 30–49, never married, in Tokyo, with income of 5 million yen or more](docs/images/app-desktop.webp)
+
+## Quick start
+
+1. Choose the gender of the person you are looking for.
+2. Choose an age range.
+3. Choose one or more prefectures (or a whole region) and marital statuses.
+4. Choose an income range, and optionally a height range.
+
+The app updates the number of matching people, the share of the base population, and “one in N” as you change conditions. You can share the result by URL, save a PNG for social media, and use it on a phone.
+
+<img src="docs/images/demo.gif" alt="Demo: choosing Tokyo and setting the income floor to 5 million yen updates the result" width="800">
+
+<p align="center"><img src="docs/images/app-mobile.webp" alt="Mobile layout with filters above the result" width="300"></p>
+
+## Examples
+
+All figures below are real estimates from this repository's engine (rounded to the nearest 100). Each link reproduces the conditions.
+
+| Conditions | Estimate | Base | Share | Link |
+| --- | ---: | ---: | ---: | --- |
+| Men aged 25–29, never married, income ≥ ¥8M | 18,400 | 3,074,087 | 0.60% (1 in 167) | [Open](https://tonbiattack.github.io/brutal-filter/?s=male&a=2-2&p=00000&m=never&i=800) |
+| Men aged 25–34, never married, height ≥ 180cm | 176,900 | 6,371,118 | 2.78% (1 in 36) | [Open](https://tonbiattack.github.io/brutal-filter/?s=male&a=2-3&p=00000&m=never&i=0&h=180) |
+| Men in their 30s in Greater Tokyo (Tokyo, Kanagawa, Saitama, Chiba), income ≥ ¥6M | 722,000 | 2,282,876 | 31.6% (1 in 3.2) | [Open](https://tonbiattack.github.io/brutal-filter/?s=male&a=3-4&p=13000,14000,11000,12000&m=any&i=600) |
+| Women aged 25–29, never married, income ≥ ¥5M | 74,600 | 2,957,877 | 2.52% (1 in 40) | [Open](https://tonbiattack.github.io/brutal-filter/?s=female&a=2-2&p=00000&m=never&i=500) |
+
+### Relaxing a condition
+
+For men aged 25–34 and never married, relaxing the income floor from ¥8M to ¥6M raises the estimate from 54,100 to 200,700 (+146,600, about 3.7×).
+
+[Open the comparison](https://tonbiattack.github.io/brutal-filter/?s=male&a=2-3&p=00000&m=never&i=800&sc=%3Fs%3Dmale%26a%3D2-3%26p%3D00000%26m%3Dnever%26i%3D600)
+
+## Features
+
+- Conditions: gender, age range, multiple prefectures (with region presets and search), multiple marital statuses (never married, married, widowed, divorced, or “no spouse”), income range, optional height range.
+- Results: matching population, base population, share of the base, and one-in-N.
+- Breakdown by condition, a “remove one condition” impact table, and side-by-side comparison of 2–3 saved condition sets.
+- Sensitivity analysis for income floor and age range.
+- URL sharing, PNG export, dark/light theme, Japanese UI, mobile layout.
+
+## How the estimate works
+
+| Kind | Meaning | Example |
+| --- | --- | --- |
+| Measured | Published table value | Population by prefecture, sex, age, marital status (Census) |
+| Ratio applied | Measured population × published rate | Number meeting the income condition |
+| Assumption | Reference value based on a stated assumption | Height distribution (normal approximation) |
+| Not computable | Required value is unpublished or suppressed | Height condition for some age groups |
+
+The population base is the 2020 Census (sex × 5-year age × prefecture × marital status). Income rates come from the 2022 Employment Status Survey, applied by sex, age class, and marital class. The denominator includes employed people with unknown income and non-employed people, so they count as not meeting the income condition. Estimates are rounded to the nearest 100 because the source tables are rounded.
+
+See [docs/methodology.md](docs/methodology.md) for the formula, missing-data handling, and limitations (Japanese).
+
+## FAQ
+
+**Measured or estimated?** Population and marital counts are measured. Income and height conditions are estimates using published rates, labelled in the UI.
+
+**What is the base population?** The population of the selected prefectures, sex, and age range. Selecting a marital status narrows the base to that group.
+
+**Why is height an assumption?** There is no official cross-tab of height with income or marital status. The app uses the mean and standard deviation by sex and age from the National Health and Nutrition Survey and assumes a normal distribution. It does not model correlation with income or marital status.
+
+**Why is relationship status not available?** The National Fertility Survey publishes dating status only for ages 18–34 at the national level, with no income or prefecture cross-tab. Combining it with other conditions would produce an unsupported estimate.
+
+**Which years?** Population 2020, income 2022, height 2024 — the latest comparable official statistics at the time of writing.
+
+**Free and private?** Yes. All computation happens in the browser; conditions are not sent to a server. Saved condition sets live in localStorage and are shared only through the URL.
+
+**Does it predict marriage?** No. It counts people who meet the conditions, not opportunities, mutual interest, or marriage intentions.
+
+## Data sources
+
+| Data | Survey | Table | Year |
+| --- | --- | --- | --- |
+| Population and marital status | Population Census | Table 5 | 2020 |
+| Income by prefecture | Employment Status Survey | Table 23 | 2022 |
+| Non-employed by prefecture | Employment Status Survey | Table 1-3 | 2022 |
+| Height | National Health and Nutrition Survey | Table 14 | 2024 |
+
+All tables are published on e-Stat. Table numbers, download URLs, column mappings, and update steps are in [docs/data-sources.md](docs/data-sources.md) (Japanese).
+
+## Development
+
+```powershell
+npm install
+npm run dev        # dev server
+npm test           # engine tests (vitest)
+npm run build      # type-check + production build
+npm run data:build # regenerate src/data/dataset.json from official statistics
+```
+
+Stack: React + TypeScript + Vite, static JSON, client-side computation, GitHub Pages.
+
+## License
+
+[MIT](LICENSE). The statistics themselves are subject to the terms of each official survey.
