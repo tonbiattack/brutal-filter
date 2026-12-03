@@ -110,9 +110,11 @@ export function impactOfConditions(dataset: Dataset, conditions: Conditions): Im
       reason: available
         ? null
         : (current.unavailableReason ??
+          current.baseUnavailableReason ??
           current.incomeUnavailableReason ??
           current.heightUnavailableReason ??
           relaxed.unavailableReason ??
+          relaxed.baseUnavailableReason ??
           relaxed.incomeUnavailableReason ??
           relaxed.heightUnavailableReason),
       binding: false,

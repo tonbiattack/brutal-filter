@@ -80,3 +80,22 @@ describe("身長の範囲と欠測", () => {
     }
   });
 });
+
+describe("issue #7: 国勢調査の欠損は比較にも伝播する", () => {
+  it("母数が一部欠けているときは、すべての比較行を算出不可にする", () => {
+    const broken = structuredClone(raw);
+    delete (broken.census["13000"].female as Record<string, unknown>)["30_34"];
+    const rows = impactOfConditions(broken, {
+      ...base,
+      sex: "female",
+      ageFrom: 3,
+      ageTo: 4,
+      prefectures: ["13000"],
+    });
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.available).toBe(false);
+      expect(row.reason).toContain("国勢調査");
+    }
+  });
+});

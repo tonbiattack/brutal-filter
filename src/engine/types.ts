@@ -158,6 +158,10 @@ export interface Estimate {
   incomeUnavailable: boolean;
   /** 所得推計が完結できない理由（最初の該当年齢） */
   incomeUnavailableReason: string | null;
+  /** 一部の地域・年齢で国勢調査の値が欠け、母数を確定できない */
+  baseUnavailable: boolean;
+  /** 母数を確定できない理由（最初の該当セル） */
+  baseUnavailableReason: string | null;
   /** 一部の年齢階級で身長の平均・標準偏差が使えず、身長の推計を完結できない */
   heightUnavailable: boolean;
   /** 身長推計が完結できない理由（最初の該当年齢） */

@@ -1,6 +1,5 @@
 import {
   heightRangeLabel,
-  incomeOptionLabel,
   incomeRangeLabel,
   INCOME_OPTIONS,
 } from "../engine/dataset";
@@ -71,9 +70,10 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
   if (estimate.heightApplied) {
     conditionParts.push(`身長${heightRangeLabel(conditions.heightMin ?? 0, conditions.heightMax ?? 0)}`);
   }
+  const baseIncomplete = estimate.baseUnavailable;
   const incomeIncomplete = estimate.incomeUnavailable;
   const heightIncomplete = estimate.heightUnavailable;
-  const incomplete = incomeIncomplete || heightIncomplete;
+  const incomplete = baseIncomplete || incomeIncomplete || heightIncomplete;
   /** 所得割合を掛けた推計値は100人単位に丸める（原表の丸めに合わせる）。 */
   const rounded = (value: number) =>
     estimate.incomeApplied || estimate.heightApplied ? Math.round(value / 100) * 100 : value;
@@ -166,16 +166,22 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
         <>
           <p className="statement statement-quiet">
             {subject}で、
-            {heightIncomplete && !incomeIncomplete
-              ? "身長の条件まで含めた人数は算出できません。"
-              : "年収の条件まで含めた人数は算出できません。"}
+            {baseIncomplete
+              ? "国勢調査の値が一部欠けているため、母数を確定できません。"
+              : heightIncomplete && !incomeIncomplete
+                ? "身長の条件まで含めた人数は算出できません。"
+                : "年収の条件まで含めた人数は算出できません。"}
           </p>
           <p className="note">
+            {baseIncomplete ? estimate.baseUnavailableReason : null}
+            {baseIncomplete ? <br /> : null}
             {incomeIncomplete ? estimate.incomeUnavailableReason : null}
             {incomeIncomplete && heightIncomplete ? <br /> : null}
             {heightIncomplete ? estimate.heightUnavailableReason : null}
             <br />
-            母数・婚姻歴{estimate.incomeApplied && !incomeIncomplete ? "・年収" : ""}までの値は保持していますが、条件をすべて満たす合計は出しません。
+            {baseIncomplete
+              ? "一部の地域・年齢の母数が欠けているため、部分的な集計を全体の結果として表示しません。"
+              : `母数・婚姻歴${estimate.incomeApplied && !incomeIncomplete ? "・年収" : ""}までの値は保持していますが、条件をすべて満たす合計は出しません。`}
           </p>
         </>
       ) : (
@@ -205,8 +211,14 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
         <div className="stat">
           <dt>母数</dt>
           <dd>
-            {formatJapaneseCount(estimate.base)}
-            <span className="unit">人</span>
+            {baseIncomplete ? (
+              <Unavailable reason={estimate.baseUnavailableReason} />
+            ) : (
+              <>
+                {formatJapaneseCount(estimate.base)}
+                <span className="unit">人</span>
+              </>
+            )}
           </dd>
         </div>
         {incomplete ? (
@@ -214,8 +226,14 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
             <div className="stat">
               <dt>婚姻歴の条件後</dt>
               <dd>
-                {formatJapaneseCount(estimate.maritalCount)}
-                <span className="unit">人</span>
+                {baseIncomplete ? (
+                  <Unavailable reason={estimate.baseUnavailableReason} />
+                ) : (
+                  <>
+                    {formatJapaneseCount(estimate.maritalCount)}
+                    <span className="unit">人</span>
+                  </>
+                )}
               </dd>
             </div>
             {estimate.incomeApplied ? (
@@ -424,7 +442,7 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           <tbody>
             {incomeSensitivity.map((row) => (
               <tr key={row.min} className={row.min === conditions.incomeMin ? "is-current" : ""}>
-                <th scope="row">{incomeOptionLabel(row.min)}</th>
+                <th scope="row">{incomeRangeLabel(row.min, conditions.incomeMax)}</th>
                 <td>
                   {row.available ? (
                     <>{estimated(row.matched)}人</>
