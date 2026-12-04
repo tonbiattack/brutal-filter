@@ -76,7 +76,7 @@ See [docs/methodology.md](docs/methodology.md) for the formula, missing-data han
 
 **Which years?** Population 2020, income 2022, height 2024 — the latest comparable official statistics at the time of writing.
 
-**Free and private?** Yes. All computation happens in the browser; conditions are not sent to a server. Saved condition sets live in localStorage and are shared only through the URL.
+**Free and private?** Yes. All computation happens in the browser; conditions are not sent to a server. Saved condition sets live in localStorage and are shared only through the URL. Page views are measured with Cloudflare Web Analytics (cookie-free aggregate counts; conditions are never sent).
 
 **Does it predict marriage?** No. It counts people who meet the conditions, not opportunities, mutual interest, or marriage intentions.
 
