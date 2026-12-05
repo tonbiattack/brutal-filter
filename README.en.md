@@ -48,6 +48,10 @@ For men aged 25–34 and never married, relaxing the income floor from ¥8M to �
 - Conditions: gender, age range, multiple prefectures (with region presets and search), multiple marital statuses (never married, married, widowed, divorced, or “no spouse”), income range, optional height range.
 - Results: matching population, base population, share of the base, and one-in-N.
 - Breakdown by condition, a “remove one condition” impact table, and side-by-side comparison of 2–3 saved condition sets.
+- Stepwise relaxation and a reverse solver: one-step candidates, or 1–2 step conditions that reach a target population.
+- Heatmaps for income × height, income × age, and height × age; click a cell to apply it.
+- Prefecture ranking and a schematic map: all 47 prefectures by count or by share of their own base.
+- “Export data for AI analysis”: conditions, estimate, breakdown, sensitivity, sources, and caveats as Markdown or JSON (clipboard or file).
 - Sensitivity analysis for income floor and age range.
 - URL sharing, PNG export, dark/light theme, Japanese UI, mobile layout.
 
@@ -77,6 +81,8 @@ See [docs/methodology.md](docs/methodology.md) for the formula, missing-data han
 **Which years?** Population 2020, income 2022, height 2024 — the latest comparable official statistics at the time of writing.
 
 **Free and private?** Yes. All computation happens in the browser; conditions are not sent to a server. Saved condition sets live in localStorage and are shared only through the URL. Page views are measured with Cloudflare Web Analytics (cookie-free aggregate counts; conditions are never sent).
+
+**Does the AI export upload anything?** No. It only puts Markdown or JSON on your clipboard or downloads a file locally; there is no call to any external API or AI service. The export includes the share URL, so check what you paste or save.
 
 **Does it predict marriage?** No. It counts people who meet the conditions, not opportunities, mutual interest, or marriage intentions.
 

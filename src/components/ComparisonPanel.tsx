@@ -90,7 +90,7 @@ export function ComparisonPanel({
         <p className="note">まだ比較する条件がありません。条件を変えて「比較に追加」を押してください。</p>
       ) : (
         <div className="table-scroll">
-          <table className="data-table compare-table">
+          <table className="data-table compare-table text-first">
             <caption className="visually-hidden">保存した条件セットの比較</caption>
             <thead>
               <tr>

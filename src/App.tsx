@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnalysisPanel } from "./components/AnalysisPanel";
 import { ComparisonPanel } from "./components/ComparisonPanel";
+import { ExportPanel } from "./components/ExportPanel";
 import { FilterPanel } from "./components/FilterPanel";
+import { HeatmapPanel } from "./components/HeatmapPanel";
+import { RankingPanel } from "./components/RankingPanel";
 import { ResultCard } from "./components/ResultCard";
 import { dataset } from "./engine/dataset";
 import { computeEstimate } from "./engine/estimate";
@@ -59,6 +63,21 @@ export function App() {
   const [copied, setCopied] = useState(false);
 
   const estimate = useMemo(() => computeEstimate(dataset, conditions), [conditions]);
+
+  const addScenario = useCallback((next: Conditions) => {
+    setScenarios((currentScenarios) =>
+      currentScenarios.length >= MAX_SCENARIOS
+        ? currentScenarios
+        : [
+            ...currentScenarios,
+            {
+              id: `s${Date.now()}`,
+              name: `条件${currentScenarios.length + 1}`,
+              conditions: { ...next },
+            },
+          ],
+    );
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -149,31 +168,36 @@ export function App() {
         />
       </main>
 
+      <AnalysisPanel
+        dataset={dataset}
+        conditions={conditions}
+        onApply={setConditions}
+        onSave={addScenario}
+      />
+
+      <HeatmapPanel dataset={dataset} conditions={conditions} onApply={setConditions} />
+
+      <RankingPanel dataset={dataset} conditions={conditions} onApply={setConditions} />
+
       <ComparisonPanel
         dataset={dataset}
         current={conditions}
         scenarios={scenarios}
         maxScenarios={MAX_SCENARIOS}
-        onAdd={() =>
-          setScenarios((currentScenarios) =>
-            currentScenarios.length >= MAX_SCENARIOS
-              ? currentScenarios
-              : [
-                  ...currentScenarios,
-                  {
-                    id: `s${Date.now()}`,
-                    name: `条件${currentScenarios.length + 1}`,
-                    conditions: { ...conditions },
-                  },
-                ],
-          )
-        }
+        onAdd={() => addScenario(conditions)}
         onRemove={(id) => setScenarios((list) => list.filter((scenario) => scenario.id !== id))}
         onApply={(id) => {
           if (id === "current") return;
           const scenario = scenarios.find((item) => item.id === id);
           if (scenario) setConditions({ ...scenario.conditions });
         }}
+      />
+
+      <ExportPanel
+        dataset={dataset}
+        estimate={estimate}
+        scenarios={scenarios}
+        shareUrl={currentUrl(conditions, scenarios)}
       />
 
       <section className="method" aria-labelledby="method-heading">
@@ -249,6 +273,24 @@ export function App() {
             <span>
               <strong>条件セットの比較</strong>
               保存した条件セット（最大3つ）と、いまの条件を並べて人数・母数・割合を比べます。母数が異なる条件どうしの差は、その条件だけの効果ではありません。保存内容はこのブラウザの localStorage とURL（scパラメータ）にだけ置き、サーバーには送りません。
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>組み合わせで見る</strong>
+              年収×身長、年収×年齢、身長×年齢の2軸で、ほかの条件を固定したままセルごとに推計します。年収・身長は指定した範囲の区間、年齢は5歳階級で区切ります。年収と身長は独立と仮定しており、実際の相関は反映していません。
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>都道府県で見る</strong>
+              いまの条件のまま47都道府県を個別に推計し、人数順または母数に占める割合順に並べます。母数が大きい地域ほど人数は多く出るため、どちらの順位を見るかを選んでください。地図は地方ごとのまとまりを示す概略図です。
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>AI 分析用データ</strong>
+              条件・推計・内訳・条件別の増加・感度分析・出典・注意を Markdown または JSON で書き出します。外部 AI への送信は行わず、内容を確認してから利用者が貼り付ける方式です。JSON は丸める前の計算値を含みます。
             </span>
           </li>
           <li>
