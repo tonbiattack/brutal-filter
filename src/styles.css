@@ -393,8 +393,8 @@ select:hover {
 }
 
 .field label.check input {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
   margin: 0;
   accent-color: var(--accent);
 }
@@ -1750,8 +1750,8 @@ table.heatmap tbody th {
 
 .credibility-panel .field-check input,
 .share-panel .field-check input {
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   margin-top: 3px;
   flex: none;
 }
