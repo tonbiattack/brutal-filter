@@ -205,7 +205,13 @@ export function SimulatorPanel({
       dataset,
       estimate: partnerEstimate,
       scenarios: [],
-      shareUrl: null,
+      shareUrl: currentUrl(partner, [], {
+        mode: "simulator",
+        self,
+        meetup,
+        credibility,
+        includeSelf,
+      }),
       self: {
         sex: self.sex,
         age: self.age,

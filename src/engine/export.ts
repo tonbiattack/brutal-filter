@@ -145,6 +145,13 @@ export function buildExportPayload({
   const income = sensitivityByIncome(dataset, conditions, INCOME_OPTIONS);
   const age = sensitivityByAge(dataset, conditions);
 
+  // 画面と同じ数字を出す。所得・身長の割合を掛けた値は100人単位に丸める。
+  const estimated = estimate.incomeApplied || estimate.heightApplied;
+  const displayMatched = estimated ? Math.round(estimate.matched / 100) * 100 : estimate.matched;
+  const displayPercentage = estimate.base > 0 ? (displayMatched / estimate.base) * 100 : 0;
+  const displayOneInN = displayMatched > 0 ? estimate.base / displayMatched : null;
+  const displayValue = (value: number) => (estimated ? Math.round(value / 100) * 100 : value);
+
   return {
     schemaVersion: 1,
     generatedAt,
@@ -171,15 +178,15 @@ export function buildExportPayload({
       heightLabel: heightRangeLabel(heightMin, heightMax),
     },
     result: {
-      matched: estimate.matched,
-      matchedCorrected: estimate.matchedCorrected,
-      matchedTheoreticalMax: estimate.matchedTheoreticalMax,
+      matched: displayMatched,
+      matchedCorrected: displayValue(estimate.matchedCorrected),
+      matchedTheoreticalMax: displayValue(estimate.matchedTheoreticalMax),
       base: estimate.base,
       maritalCount: estimate.maritalCount,
-      percentage: estimate.percentage,
+      percentage: displayPercentage,
       percentageCorrected: estimate.percentageCorrected,
       percentageTheoreticalMax: estimate.percentageTheoreticalMax,
-      oneInN: estimate.oneInN,
+      oneInN: displayOneInN,
       complete: estimate.complete,
       unavailable: {
         base: estimate.baseUnavailableReason,
@@ -192,7 +199,7 @@ export function buildExportPayload({
       label: row.label,
       detail: row.detail,
       method: row.method,
-      value: row.value,
+      value: row.key === "income" || row.key === "height" ? displayValue(row.value) : row.value,
       ratioToPreviousPercent: row.ratio,
       available: row.available,
       reason: row.reason,
@@ -499,8 +506,9 @@ export function toMarkdown(payload: ExportPayload | SimulatorPayload): string {
   if (r.complete) {
     lines.push(`- 該当人数: ${countLabel(r.matched, payload)}`);
     lines.push(`- 母数: ${formatJapaneseCount(r.base)}人`);
+    const oneInN = formatOneInN(r.oneInN);
     lines.push(
-      `- 母数に占める割合: ${formatPercentage(r.percentage)}（約${formatOneInN(r.oneInN)}）`,
+      `- 母数に占める割合: ${formatPercentage(r.percentage)}${oneInN === "—" ? "" : `（${oneInN}）`}`,
     );
     if (r.matchedCorrected > r.matched) {
       lines.push(`- 補正推計（所得不詳を按分）: ${formatEstimatedCount(r.matchedCorrected)}人`);
@@ -633,7 +641,7 @@ export function toMarkdown(payload: ExportPayload | SimulatorPayload): string {
     lines.push("### 出会いと成立のシナリオ（仮定）");
     lines.push("");
     lines.push("- この計算は、各候補者について独立・一定の成立確率 p、期間内の候補者数 n を仮定した単純化モデルです。");
-    lines.push(`- 月間の出会い: ${sim.meetup.meetingsPerMonth}人 / 婚活期間: ${orUnspecified(sim.meetup.months, "か月")} / 候補者数 n: ${sim.meetup.n}人`);
+    lines.push(`- 月間の出会い: ${sim.meetup.meetingsPerMonth}人 / 婚活期間: ${orUnspecified(sim.meetup.months, "か月")} / 候補者数 n: ${sim.meetup.months === null ? "未算出（婚活期間が未指定）" : `${sim.meetup.n}人`}`);
     if (sim.meetup.available && sim.meetup.probability !== null) {
       lines.push(`- 候補者1人あたりの成立確率（仮定）: ${((sim.meetup.probabilityPerCandidate ?? 0) * 100).toFixed(1)}%`);
       lines.push(`- 期間内の成立確率（1 − (1 − p)^n）: ${(sim.meetup.probability * 100).toFixed(1)}%`);
@@ -709,8 +717,10 @@ export function toMarkdown(payload: ExportPayload | SimulatorPayload): string {
         lines.push(`| ${point.age}歳 | ${point.ratePerThousand.toFixed(2)} | ${(point.cumulative * 100).toFixed(1)}% |`);
       }
       lines.push("");
+      lines.push("- 計算式: 累積確率 = 1 − Π(1 − 年齢別初婚率 ÷ 1000)。5歳階級の値を各歳に一律に当てはめています。");
+      lines.push("- 分母は各年の未婚人口、分子は初婚数で、2020年の期間指標です（コロナ禍の影響を含みます）。");
       lines.push("- 全年齢の未婚者全体の期間指標で、交際の有無・希望条件との一致・所得や身長は反映していません。");
-      lines.push("- 個人の結婚確率ではなく、因果効果でもありません。");
+      lines.push("- 「未婚人口」は婚活している人に限りません。個人の結婚確率ではなく、因果効果でもありません。");
     } else {
       lines.push(`- 算出不可（${research.firstMarriage.reason ?? "対象外"}）`);
     }
@@ -720,10 +730,11 @@ export function toMarkdown(payload: ExportPayload | SimulatorPayload): string {
     const study = research.mutualMatching;
     lines.push(`- ${study.title}（${study.year}、DOI ${study.doi}）`);
     lines.push(`- 対象: ${study.population}／標本: ${study.sample}`);
-    lines.push(`- 成立率: ${(study.establishmentRate * 100).toFixed(1)}%`);
-    lines.push(`- ミスマッチ率: ${(study.mismatchRate * 100).toFixed(1)}%`);
-    lines.push(`- 希望率: 男性 ${(study.hopeRate.male * 100).toFixed(1)}% / 女性 ${(study.hopeRate.female * 100).toFixed(1)}%`);
-    lines.push(`- 人気率・個人別の成立率: 算出不可（同時分布が非公開）`);
+    lines.push(`- ${study.note}`);
+    lines.push(`- 成立率（希望が双方向で一致する割合）: ${(study.establishmentRate * 100).toFixed(1)}%`);
+    lines.push(`- ミスマッチ率（どちらかの希望があるのに一致しない割合）: ${(study.mismatchRate * 100).toFixed(1)}%`);
+    lines.push(`- 希望率（自分の希望条件を満たす異性の割合）: 男性 ${(study.hopeRate.male * 100).toFixed(1)}% / 女性 ${(study.hopeRate.female * 100).toFixed(1)}%`);
+    lines.push("- 人気率（相手の希望を満たす割合）・個人別の成立率: 算出不可（同時分布が非公開）");
     lines.push("");
     for (const caveat of research.caveats) {
       lines.push(`- ${caveat}`);

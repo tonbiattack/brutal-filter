@@ -159,6 +159,9 @@ describe("モードと自分の入力の共有", () => {
     expect(parseShareState("?s=female&a=2-4").includeSelf).toBe(false);
     expect(parseShareState("?mode=marriage").self).toBeNull();
     expect(parseShareState("?mode=marriage&us=1&usx=female&usa=33").self).not.toBeNull();
+    // シミュレーターは us 未指定でも既定で含めるため、usx/usa があれば復元する。
+    expect(parseShareState("?mode=marriage&usx=male&usa=29").self?.age).toBe(29);
+    expect(parseShareState("?mode=marriage&us=0&usx=male&usa=29").self).toBeNull();
   });
 
   it("未指定と0円を区別して復元する", () => {
@@ -197,7 +200,7 @@ describe("モードと自分の入力の共有", () => {
     };
     const params = serializeSelf(self);
     params.set("us", "1");
-    const parsed = parseSelf(params);
+    const parsed = parseSelf(params, true);
     expect(parsed).toEqual(self);
   });
 

@@ -204,9 +204,12 @@ export function serializeSelf(self: SelfProfile): URLSearchParams {
   return params;
 }
 
-/** us=1 のときだけ自分の入力を復元する。未指定・0・欠損を区別する。 */
-export function parseSelf(params: URLSearchParams): SelfProfile | null {
-  if (params.get("us") !== "1") return null;
+/**
+ * 自分の入力を復元する。`us=1` か、シミュレーターで `us` 未指定（既定で含める）のときに読む。
+ * `us=0` のときは読まない。未指定・0・欠損を区別する。
+ */
+export function parseSelf(params: URLSearchParams, enabled: boolean): SelfProfile | null {
+  if (!enabled) return null;
   const sex = params.get("usx");
   const ageRaw = params.get("usa");
   if (sex !== "male" && sex !== "female") return null;
@@ -292,10 +295,10 @@ export interface ShareState {
 export function parseShareState(search: string): ShareState {
   const params = new URLSearchParams(search);
   const analysis = parseAnalysis(params);
-  const self = parseSelf(params);
   const mode = params.get("mode") === "marriage" ? "simulator" : "estimate";
   const us = params.get("us");
   const includeSelf = us === "1" ? true : us === "0" ? false : mode === "simulator";
+  const self = parseSelf(params, includeSelf);
   return {
     mode,
     conditions: parseConditions(search),

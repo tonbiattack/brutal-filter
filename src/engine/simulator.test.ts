@@ -159,39 +159,40 @@ describe("computeMeetupScenario", () => {
 });
 
 describe("simulator export", () => {
+  const estimate = computeEstimate(dataset, { ...DEFAULT_CONDITIONS, maritals: ["never"] });
+  const base = {
+    dataset,
+    estimate,
+    scenarios: [],
+    generatedAt: "2026-12-06T00:00:00.000Z",
+    self: {
+      sex: "male" as const,
+      age: 30,
+      prefecture: "13000",
+      income: 500,
+      height: 170,
+      marital: "never" as const,
+      months: 12,
+    },
+    positions: {
+      income: { kind: "measured" as const, percentile: 0.4, headline: "約40%", detail: "…", denominator: "…", source: "…" },
+      height: { kind: "assumed" as const, percentile: 0.37, headline: "約37%", detail: "…", denominator: "…", source: "…" },
+      neverMarried: { available: true, share: 0.5, base: 1000 },
+    },
+    meetup: {
+      meetingsPerMonth: 2,
+      months: 12 as number | null,
+      probabilityPerCandidate: 0.1 as number | null,
+      n: 24,
+      probability: 0.92 as number | null,
+      available: true,
+      reason: null,
+      warnings: ["注意"],
+    },
+  };
+
   it("自分の属性と注意書きを含み、共有URLは相手条件のみ", () => {
-    const estimate = computeEstimate(dataset, { ...DEFAULT_CONDITIONS, maritals: ["never"] });
-    const payload = buildSimulatorPayload({
-      dataset,
-      estimate,
-      scenarios: [],
-      shareUrl: null,
-      generatedAt: "2026-12-06T00:00:00.000Z",
-      self: {
-        sex: "male",
-        age: 30,
-        prefecture: "13000",
-        income: 500,
-        height: 170,
-        marital: "never",
-        months: 12,
-      },
-      positions: {
-        income: { kind: "measured", percentile: 0.4, headline: "約40%", detail: "…", denominator: "…", source: "…" },
-        height: { kind: "assumed", percentile: 0.37, headline: "約37%", detail: "…", denominator: "…", source: "…" },
-        neverMarried: { available: true, share: 0.5, base: 1000 },
-      },
-      meetup: {
-        meetingsPerMonth: 2,
-        months: 12,
-        probabilityPerCandidate: 0.1,
-        n: 24,
-        probability: 0.92,
-        available: true,
-        reason: null,
-        warnings: ["注意"],
-      },
-    });
+    const payload = buildSimulatorPayload({ ...base, shareUrl: null });
     const markdown = toMarkdown(payload);
     expect(markdown).toContain(PERSONAL_DATA_WARNING);
     expect(markdown).toContain("## 婚活シミュレーター");
@@ -200,6 +201,25 @@ describe("simulator export", () => {
     expect(markdown).toContain("東京都");
     expect(markdown).toContain("1 − (1 − p)^n");
     expect(payload.simulator.partner).toEqual(payload.conditions);
+  });
+
+  it("共有URLと、婚活期間が未指定のときの未算出を書き出す", () => {
+    const payload = buildSimulatorPayload({
+      ...base,
+      shareUrl: "https://example.com/?mode=marriage&us=1",
+      meetup: {
+        ...base.meetup,
+        months: null,
+        probability: null,
+        probabilityPerCandidate: null,
+        available: false,
+        reason: "婚活期間が未指定です。",
+      },
+    });
+    const markdown = toMarkdown(payload);
+    expect(markdown).toContain("https://example.com/?mode=marriage&us=1");
+    expect(markdown).toContain("未算出（婚活期間が未指定）");
+    expect(markdown).toContain("## 婚活シミュレーター");
   });
 });
 

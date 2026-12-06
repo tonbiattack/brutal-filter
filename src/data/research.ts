@@ -104,7 +104,7 @@ export const MUTUAL_MATCHING_STUDY: MutualMatchingStudy = {
   establishmentRate: 0.038,
   mismatchRate: 0.42,
   hopeRate: { male: 0.325, female: 0.133 },
-  note: "調査データ自体を疑似的な結婚市場とみなした集計。個人の結婚確率や、特定の相手との成立確率ではありません。",
+  note: "調査データ自体を疑似的な結婚市場とみなした集計で、実際の結婚の成立数を数えたものではありません。独身者全員が婚活しているわけでもありません。個人の結婚確率や、特定の相手との成立確率ではありません。",
 };
 
 export interface ResearchSource {

@@ -201,8 +201,8 @@ export function incomePosition(dataset: Dataset, self: SelfProfile): PositionSta
       percent === 0
         ? "同じ区分の有業者のうち、あなたより収入が低い人はごくわずかです。"
         : `同じ区分の有業者のうち、約${percent}%があなたより低い収入です。`,
-    denominator: `${regionLabel(self.prefecture)}・${self.sex === "male" ? "男性" : "女性"}・${self.age}歳（${ageCode.replace("_", "〜").replace("85〜plus", "85歳以上")}）の有業者のうち、所得階級が判明している人`,
-    source: "令和4年就業構造基本調査 第23表（10歳刻みの年齢区分）",
+    denominator: `${regionLabel(self.prefecture)}・${self.sex === "male" ? "男性" : "女性"}・${self.age}歳（年齢階級は${ageCode.replace("_", "〜").replace("85〜plus", "85歳以上")}）の有業者のうち、所得階級が判明している人`,
+    source: "令和4年就業構造基本調査 第23表（5歳階級の年齢区分。25〜29歳などは階級の値をそのまま使う）",
   };
 }
 

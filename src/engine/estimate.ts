@@ -646,10 +646,13 @@ export function sensitivityByIncome(
 
   return mins.map((min) => {
     const estimate = computeEstimate(dataset, { ...conditions, incomeMin: min });
+    // 画面・書き出しと同じ丸めに揃える（所得・身長の割合を掛けた値は100人単位）。
+    const scaled = estimate.incomeApplied || estimate.heightApplied;
+    const matched = scaled ? Math.round(estimate.matched / 100) * 100 : estimate.matched;
     return {
       min,
-      matched: estimate.matched,
-      percentage: estimate.percentage,
+      matched,
+      percentage: estimate.base > 0 ? (matched / estimate.base) * 100 : 0,
       available: estimate.complete,
       reason:
         estimate.unavailableReason ??
@@ -690,11 +693,13 @@ export function sensitivityByAge(
 
   return variants.map(({ key, from, to }) => {
     const estimate = computeEstimate(dataset, { ...conditions, ageFrom: from, ageTo: to });
+    const scaled = estimate.incomeApplied || estimate.heightApplied;
+    const matched = scaled ? Math.round(estimate.matched / 100) * 100 : estimate.matched;
     return {
       key,
       label: ageRangeLabel(from, to),
-      matched: estimate.matched,
-      percentage: estimate.percentage,
+      matched,
+      percentage: estimate.base > 0 ? (matched / estimate.base) * 100 : 0,
       available: estimate.complete,
       reason:
         estimate.unavailableReason ??

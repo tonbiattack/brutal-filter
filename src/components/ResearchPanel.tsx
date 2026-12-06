@@ -67,9 +67,10 @@ export function ResearchPanel({ self, partnerEstimate }: ResearchPanelProps) {
             </table>
             </div>
             <p className="research-note">
-              {projection.sourceYear}年の期間初婚率（未婚人口あたり）から 1 − ∏(1 − h_t) を計算しています。
+              {projection.sourceYear}年の期間初婚率（分子は初婚数、分母は未婚人口）から 1 − ∏(1 − h_t) を計算しています。
+              5歳階級の値を各歳に一律に当てはめているため、同じ階級内では毎年同じ率になります。
               全年齢の未婚者全体の指標で、交際の有無・希望条件との一致・所得や身長は反映しません。
-              2020年は新型コロナウイルスの影響を含む年で、その後の水準はさらに低い可能性があります。
+              未婚人口は婚活している人に限りません。2020年は新型コロナウイルスの影響を含む年で、その後の水準はさらに低い可能性があります。
               個人の結婚確率ではなく、因果効果でもありません。
             </p>
           </>
@@ -97,7 +98,7 @@ export function ResearchPanel({ self, partnerEstimate }: ResearchPanelProps) {
           </thead>
           <tbody>
             <tr>
-              <th scope="row">成立率</th>
+              <th scope="row">成立率（相互一致）</th>
               <td>{formatPercentage(study.establishmentRate * 100)}</td>
               <td>市場全体で、双方の希望条件が一致する割合（公表値）</td>
             </tr>
@@ -107,19 +108,19 @@ export function ResearchPanel({ self, partnerEstimate }: ResearchPanelProps) {
               <td>どちらかに希望があるのに成立していない割合（公表値）</td>
             </tr>
             <tr>
-              <th scope="row">希望率（男性）</th>
+              <th scope="row">希望率・男性</th>
               <td>{formatPercentage(study.hopeRate.male * 100)}</td>
-              <td>自分の条件を全て満たす異性が市場にいる割合（公表値）</td>
+              <td>男性の希望条件を全て満たす異性が市場にいる割合（公表値）</td>
             </tr>
             <tr>
-              <th scope="row">希望率（女性）</th>
+              <th scope="row">希望率・女性</th>
               <td>{formatPercentage(study.hopeRate.female * 100)}</td>
-              <td>同上（公表値）</td>
+              <td>女性の希望条件を全て満たす異性が市場にいる割合（公表値）</td>
             </tr>
             <tr>
-              <th scope="row">この画面の希望率</th>
+              <th scope="row">この画面の条件に合う人の割合</th>
               <td>{hopeRate === null ? "算出不可" : formatPercentage(hopeRate)}</td>
-              <td>相手の希望条件に当てはまる人の推計（このアプリの推計）</td>
+              <td>相手の希望条件に当てはまる人の割合（このアプリの推計。上の希望率とは母集団・条件が異なります）</td>
             </tr>
             <tr>
               <th scope="row">人気率・個人別の成立率</th>

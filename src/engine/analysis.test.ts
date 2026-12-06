@@ -156,7 +156,12 @@ describe("export", () => {
   it("serialises a versioned payload with sources and caveats", () => {
     const parsed = JSON.parse(toJson(payload));
     expect(parsed.schemaVersion).toBe(1);
-    expect(parsed.result.matched).toBeCloseTo(estimate.matched, 6);
+    // 所得割合を掛けた値は、画面と同じく100人単位に丸めて出す。
+    expect(parsed.result.matched % 100).toBe(0);
+    expect(parsed.result.percentage).toBeCloseTo(
+      (parsed.result.matched / parsed.result.base) * 100,
+      6,
+    );
     expect(parsed.sources.length).toBeGreaterThanOrEqual(4);
     expect(parsed.caveats.length).toBeGreaterThan(0);
     expect(parsed.prompt.length).toBeGreaterThan(10);
@@ -184,6 +189,9 @@ describe("export", () => {
     expect(markdown).toContain("https://example.com/?s=male");
     expect(markdown).not.toContain("undefined");
     expect(markdown).not.toContain("NaN");
+    // 「約約266人に1人」のような二重の接頭辞を出さない。
+    expect(markdown).not.toContain("約約");
+    expect(markdown).toContain("（約");
   });
 
   it("marks unavailable results instead of printing zero", () => {
