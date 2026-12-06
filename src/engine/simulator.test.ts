@@ -5,6 +5,7 @@ import { buildSimulatorPayload, PERSONAL_DATA_WARNING, toMarkdown } from "./expo
 import {
   censusAgeCodeFor,
   computeMeetupScenario,
+  credibilityBaseRate,
   DEFAULT_SELF,
   heightPosition,
   incomePosition,
@@ -199,5 +200,41 @@ describe("simulator export", () => {
     expect(markdown).toContain("東京都");
     expect(markdown).toContain("1 − (1 − p)^n");
     expect(payload.simulator.partner).toEqual(payload.conditions);
+  });
+});
+
+describe("credibilityBaseRate", () => {
+  const partner = {
+    sex: "female" as const,
+    ageFrom: 2,
+    ageTo: 4,
+    prefectures: ["13000"],
+    maritals: ["never" as const],
+    incomeMin: 500,
+    incomeMax: 0,
+    heightMin: 0,
+    heightMax: 0,
+  };
+
+  it("婚姻歴まで含めた母集団のうち、年収条件を満たす割合を返す", () => {
+    const estimate = computeEstimate(dataset, partner);
+    const marital = estimate.steps.reduce((sum, step) => sum + step.maritalCount, 0);
+    expect(credibilityBaseRate(dataset, partner)).toBeCloseTo(estimate.matched / marital, 10);
+  });
+
+  it("全国・全年齢の割合とは異なる", () => {
+    const allAges = credibilityBaseRate(dataset, {
+      ...partner,
+      ageFrom: 0,
+      ageTo: 14,
+      prefectures: ["00000"],
+      maritals: ["any"],
+    });
+    expect(allAges).not.toBeNull();
+    expect(credibilityBaseRate(dataset, partner)).not.toBeCloseTo(allAges as number, 3);
+  });
+
+  it("算出できない母集団では null", () => {
+    expect(credibilityBaseRate(dataset, { ...partner, prefectures: ["99999"] })).toBeNull();
   });
 });

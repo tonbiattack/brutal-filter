@@ -1,6 +1,6 @@
 import { ageClasses, prefectureLabel } from "./dataset";
-import { normalSurvival } from "./estimate";
-import type { Dataset, Marital, Sex } from "./types";
+import { computeEstimate, normalSurvival } from "./estimate";
+import type { Conditions, Dataset, Marital, Sex } from "./types";
 
 /** 自分の婚姻歴。婚活の対象になるのは配偶者のいない人だけなので、有配偶は選べない。 */
 export type SelfMarital = "never" | "widowed" | "divorced";
@@ -123,6 +123,18 @@ function regionLabel(code: string | null): string {
  * 所得階級の中では一様に分布していると仮定して線形に補間する。
  * 分母は所得階級が判明している有業者で、不詳・無業者は含めない。
  */
+/**
+ * 信頼性モデルの基準率 q。相手の条件（年齢・地域・婚姻歴）のうち、
+ * 年収条件も満たす人の割合を、画面に出ている推計と同じ母集団で返す。
+ * 身長は q の対象外（年収条件だけの割合）なので除いて計算する。
+ */
+export function credibilityBaseRate(dataset: Dataset, partner: Conditions): number | null {
+  const estimate = computeEstimate(dataset, { ...partner, heightMin: 0, heightMax: 0 });
+  const marital = estimate.steps.reduce((sum, step) => sum + step.maritalCount, 0);
+  if (!estimate.complete || marital <= 0) return null;
+  return estimate.matched / marital;
+}
+
 export function incomePosition(dataset: Dataset, self: SelfProfile): PositionStat {
   if (self.income === null) {
     return unspecifiedStat(

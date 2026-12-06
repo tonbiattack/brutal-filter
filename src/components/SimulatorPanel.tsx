@@ -27,6 +27,7 @@ import {
   SELF_MARITAL_CHOICES,
   type MeetupInputs,
   type SelfProfile,
+  credibilityBaseRate,
 } from "../engine/simulator";
 import type { PosterTheme } from "../engine/poster";
 import { currentUrl } from "../engine/url";
@@ -34,6 +35,7 @@ import type { Conditions, Dataset } from "../engine/types";
 import { FilterPanel } from "./FilterPanel";
 import { ResultCard } from "./ResultCard";
 import { ResearchPanel } from "./ResearchPanel";
+import { LiveBar } from "./LiveBar";
 
 interface Props {
   dataset: Dataset;
@@ -107,26 +109,8 @@ export function SimulatorPanel({
   const never = useMemo(() => neverMarriedShare(dataset, self), [dataset, self]);
 
   // 年収条件だけの人口比（年齢・婚姻・地域を広げた推計）。信頼性分析の q の初期値。
-  const incomeOnlyEstimate = useMemo(
-    () =>
-      computeEstimate(dataset, {
-        sex: partner.sex,
-        ageFrom: 0,
-        ageTo: 14,
-        prefectures: ["00000"],
-        maritals: ["any"],
-        incomeMin: partner.incomeMin,
-        incomeMax: partner.incomeMax,
-        heightMin: 0,
-        heightMax: 0,
-      }),
-    [dataset, partner.sex, partner.incomeMin, partner.incomeMax],
-  );
+  const defaultQ = useMemo(() => credibilityBaseRate(dataset, partner), [dataset, partner]);
 
-  const defaultQ =
-    incomeOnlyEstimate.complete && incomeOnlyEstimate.base > 0
-      ? incomeOnlyEstimate.matched / incomeOnlyEstimate.base
-      : null;
   const effectiveQ = credibility.q ?? defaultQ;
 
   const scenario = useMemo(() => {
@@ -297,6 +281,7 @@ export function SimulatorPanel({
 
   return (
     <section className="report simulator" aria-labelledby="sim-heading">
+      <LiveBar estimate={partnerEstimate} />
       <div className="report-head">
         <h2 id="sim-heading">婚活シミュレーター</h2>
         <p className="report-lede">
@@ -656,7 +641,7 @@ export function SimulatorPanel({
                   <span>%</span>
                 </div>
                 <span className="field-note">
-                  空欄なら、相手の年収条件に当てはまる人の全国・15歳以上の割合（{defaultQ === null ? "算出不可" : formatPercentage(defaultQ * 100)}）を使います。
+                  空欄なら、相手の条件（年齢・地域・婚姻歴）に当てはまる人のうち、年収条件も満たす人の割合（{defaultQ === null ? "算出不可" : formatPercentage(defaultQ * 100)}）を使います。
                   婚活市場の実測値ではなく、人口比です。
                 </span>
               </label>

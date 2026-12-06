@@ -2229,3 +2229,50 @@ table.heatmap tbody th {
 .url-state .field-check {
   margin: 0;
 }
+
+/* モバイル: 条件を触っている間も推計が見えるようにする */
+.live-bar {
+  display: none;
+}
+
+.result {
+  scroll-margin-top: 64px;
+}
+
+@media (max-width: 900px) {
+  .live-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 9px 20px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .live-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: var(--text-mute);
+  }
+
+  .live-value {
+    font-family: var(--serif);
+    font-size: 1.05rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-share {
+    font-size: 0.74rem;
+    color: var(--text-mute);
+  }
+
+  .live-link {
+    margin-left: auto;
+    font-size: 0.74rem;
+    color: var(--text-mute);
+  }
+}

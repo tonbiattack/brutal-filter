@@ -94,7 +94,7 @@ export function ResultCard({
 
   if (estimate.unavailableReason) {
     return (
-      <section className="result" aria-live="polite">
+      <section className="result" id="result" aria-live="polite">
         <p className="statement statement-quiet">この条件では推計できません。</p>
         <p className="note">{estimate.unavailableReason}</p>
       </section>

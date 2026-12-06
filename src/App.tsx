@@ -7,6 +7,7 @@ import { HeatmapPanel } from "./components/HeatmapPanel";
 import { RankingPanel } from "./components/RankingPanel";
 import { ResultCard } from "./components/ResultCard";
 import { SimulatorPanel } from "./components/SimulatorPanel";
+import { LiveBar } from "./components/LiveBar";
 import { dataset } from "./engine/dataset";
 import { computeEstimate } from "./engine/estimate";
 import { downloadPoster, type PosterTheme } from "./engine/poster";
@@ -241,6 +242,8 @@ export function App() {
 
       {mode === "estimate" ? (
         <>
+      <LiveBar estimate={estimate} />
+
       <section className="intro">
         <h1>希望条件に合う人は、日本に何人いるか</h1>
         <p className="lede">
