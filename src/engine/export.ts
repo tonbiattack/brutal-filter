@@ -6,9 +6,11 @@ import {
   prefectureListLabel,
 } from "./dataset";
 import { computeEstimate, sensitivityByAge, sensitivityByIncome } from "./estimate";
+import { firstMarriageProjection } from "./firstMarriage";
 import { formatEstimatedCount, formatJapaneseCount, formatOneInN, formatPercentage } from "./format";
 import { impactOfConditions } from "./impact";
-import type { Dataset, Estimate } from "./types";
+import { MUTUAL_MATCHING_STUDY, RESEARCH_SOURCES } from "../data/research";
+import type { Dataset, Estimate, Sex } from "./types";
 import type { Scenario } from "./url";
 
 export const APP_URL = "https://tonbiattack.github.io/brutal-filter/";
@@ -286,7 +288,40 @@ export interface SimulatorExport {
     warnings: string[];
   };
   credibility: CredibilityExport | null;
+  research: ResearchExport | null;
   personalDataWarning: string;
+}
+
+export interface ResearchExport {
+  firstMarriage: {
+    available: boolean;
+    reason: string | null;
+    sourceYear: number;
+    basis: string;
+    horizons: { years: number; probability: number }[];
+    curve: { age: number; ratePerThousand: number; cumulative: number }[];
+  };
+  mutualMatching: {
+    title: string;
+    doi: string;
+    year: number;
+    population: string;
+    sample: string;
+    establishmentRate: number;
+    mismatchRate: number;
+    hopeRate: { male: number; female: number };
+    note: string;
+  };
+  sources: {
+    title: string;
+    authors: string;
+    outlet: string;
+    year: number;
+    doi: string | null;
+    status: string;
+    reason: string;
+  }[];
+  caveats: string[];
 }
 
 export interface CredibilityExport {
@@ -347,6 +382,7 @@ export function buildSimulatorPayload(args: {
   credibility?: CredibilityExport | null;
 }): SimulatorPayload {
   const base = buildExportPayload(args);
+  const projection = firstMarriageProjection(args.self.sex as Sex, args.self.age);
   const selfMarital =
     args.self.marital === "never"
       ? "未婚（一度も結婚していない）"
@@ -374,6 +410,45 @@ export function buildSimulatorPayload(args: {
       positions: args.positions,
       meetup: args.meetup,
       credibility: args.credibility ?? null,
+      research: {
+        firstMarriage: {
+          available: projection.available,
+          reason: projection.reason,
+          sourceYear: projection.sourceYear,
+          basis: projection.basis,
+          horizons: projection.horizons,
+          curve: projection.curve.map((point) => ({
+            age: point.age,
+            ratePerThousand: point.ratePerThousand,
+            cumulative: point.cumulative,
+          })),
+        },
+        mutualMatching: {
+          title: MUTUAL_MATCHING_STUDY.title,
+          doi: MUTUAL_MATCHING_STUDY.doi,
+          year: MUTUAL_MATCHING_STUDY.year,
+          population: MUTUAL_MATCHING_STUDY.population,
+          sample: MUTUAL_MATCHING_STUDY.sample,
+          establishmentRate: MUTUAL_MATCHING_STUDY.establishmentRate,
+          mismatchRate: MUTUAL_MATCHING_STUDY.mismatchRate,
+          hopeRate: MUTUAL_MATCHING_STUDY.hopeRate,
+          note: MUTUAL_MATCHING_STUDY.note,
+        },
+        sources: RESEARCH_SOURCES.map((source) => ({
+          title: source.title,
+          authors: source.authors,
+          outlet: source.outlet,
+          year: source.year,
+          doi: source.doi ?? null,
+          status: source.status,
+          reason: source.reason,
+        })),
+        caveats: [
+          "初婚率は未婚者全体の期間指標であり、個人の結婚確率ではありません。",
+          "希望率と人気率を掛け合わせても相互の成立率にはなりません。",
+          "観察研究の関連は因果関係を意味しません。",
+        ],
+      },
       personalDataWarning: PERSONAL_DATA_WARNING,
     },
   };
@@ -611,6 +686,57 @@ export function toMarkdown(payload: ExportPayload | SimulatorPayload): string {
     lines.push(`  ${source.url}`);
   }
   lines.push("");
+
+  if ("simulator" in payload && payload.simulator.research) {
+    const research = payload.simulator.research;
+    lines.push("## 研究に基づく参考値");
+    lines.push("");
+    lines.push("公表資料から転記・計算した参考値です。個人の結婚確率ではありません。");
+    lines.push("");
+    lines.push("### 初婚への移行（参考）");
+    lines.push("");
+    if (research.firstMarriage.available) {
+      lines.push(
+        `- ${payload.simulator.self.age}歳から、${research.firstMarriage.sourceYear}年の年齢別初婚率（未婚者人口千対）が続くと仮定した累積確率`,
+      );
+      for (const horizon of research.firstMarriage.horizons) {
+        lines.push(`- ${horizon.years}年以内: ${(horizon.probability * 100).toFixed(1)}%`);
+      }
+      lines.push("");
+      lines.push("| 年齢 | 年間初婚率（千対） | 累積 |");
+      lines.push("| --- | --- | --- |");
+      for (const point of research.firstMarriage.curve) {
+        lines.push(`| ${point.age}歳 | ${point.ratePerThousand.toFixed(2)} | ${(point.cumulative * 100).toFixed(1)}% |`);
+      }
+      lines.push("");
+      lines.push("- 全年齢の未婚者全体の期間指標で、交際の有無・希望条件との一致・所得や身長は反映していません。");
+      lines.push("- 個人の結婚確率ではなく、因果効果でもありません。");
+    } else {
+      lines.push(`- 算出不可（${research.firstMarriage.reason ?? "対象外"}）`);
+    }
+    lines.push("");
+    lines.push("### 相互マッチング（公表値）");
+    lines.push("");
+    const study = research.mutualMatching;
+    lines.push(`- ${study.title}（${study.year}、DOI ${study.doi}）`);
+    lines.push(`- 対象: ${study.population}／標本: ${study.sample}`);
+    lines.push(`- 成立率: ${(study.establishmentRate * 100).toFixed(1)}%`);
+    lines.push(`- ミスマッチ率: ${(study.mismatchRate * 100).toFixed(1)}%`);
+    lines.push(`- 希望率: 男性 ${(study.hopeRate.male * 100).toFixed(1)}% / 女性 ${(study.hopeRate.female * 100).toFixed(1)}%`);
+    lines.push(`- 人気率・個人別の成立率: 算出不可（同時分布が非公開）`);
+    lines.push("");
+    for (const caveat of research.caveats) {
+      lines.push(`- ${caveat}`);
+    }
+    lines.push("");
+    lines.push("### 文献と採用判断");
+    lines.push("");
+    for (const source of research.sources) {
+      lines.push(`- [${source.status}] ${source.title}（${source.authors}／${source.outlet}、${source.year}${source.doi ? `、DOI ${source.doi}` : ""}）`);
+      lines.push(`  ${source.reason}`);
+    }
+    lines.push("");
+  }
 
   lines.push("## 推計方法と注意");
   lines.push("");

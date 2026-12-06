@@ -33,6 +33,7 @@ import { currentUrl } from "../engine/url";
 import type { Conditions, Dataset } from "../engine/types";
 import { FilterPanel } from "./FilterPanel";
 import { ResultCard } from "./ResultCard";
+import { ResearchPanel } from "./ResearchPanel";
 
 interface Props {
   dataset: Dataset;
@@ -751,6 +752,8 @@ export function SimulatorPanel({
           </>
         ) : null}
       </div>
+
+      <ResearchPanel self={self} partnerEstimate={partnerEstimate} />
 
       <div className="share-panel">
         <h3 className="report-subhead">この画面を共有する</h3>
