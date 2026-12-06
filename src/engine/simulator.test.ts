@@ -13,7 +13,15 @@ import {
 } from "./simulator";
 import { DEFAULT_CONDITIONS } from "./url";
 
-const self = (patch: Partial<SelfProfile> = {}): SelfProfile => ({ ...DEFAULT_SELF, ...patch });
+const self = (patch: Partial<SelfProfile> = {}): SelfProfile => ({
+  ...DEFAULT_SELF,
+  prefecture: "13000",
+  income: 500,
+  height: 170,
+  marital: "never",
+  months: 12,
+  ...patch,
+});
 
 describe("censusAgeCodeFor", () => {
   it("各歳を5歳階級に対応させる", () => {
@@ -53,9 +61,34 @@ describe("incomePosition", () => {
     expect(position.kind).toBe("unavailable");
     expect(position.percentile).toBeNull();
   });
+
+  it("年収の未指定は0円と区別する", () => {
+    const unspecified = incomePosition(dataset, self({ income: null }));
+    expect(unspecified.kind).toBe("unspecified");
+    expect(unspecified.percentile).toBeNull();
+    expect(unspecified.reason).toContain("未指定");
+
+    const zero = incomePosition(dataset, self({ income: 0 }));
+    expect(zero.kind).toBe("measured");
+    expect(zero.percentile).toBe(0);
+  });
+
+  it("都道府県の未指定は全国の分布を使う", () => {
+    const nationwide = incomePosition(dataset, self({ prefecture: null }));
+    const tokyo = incomePosition(dataset, self({ prefecture: "13000" }));
+    expect(nationwide.kind).toBe("measured");
+    expect(nationwide.denominator).toContain("全国");
+    expect(nationwide.percentile).not.toBe(tokyo.percentile);
+  });
 });
 
 describe("heightPosition", () => {
+  it("未指定は算出せず、0cm として扱わない", () => {
+    const position = heightPosition(dataset, self({ height: null }));
+    expect(position.kind).toBe("unspecified");
+    expect(position.percentile).toBeNull();
+  });
+
   it("正規近似で単調に増える（仮定）", () => {
     const short = heightPosition(dataset, self({ height: 160 }));
     const tall = heightPosition(dataset, self({ height: 180 }));
@@ -77,6 +110,13 @@ describe("neverMarriedShare", () => {
 });
 
 describe("computeMeetupScenario", () => {
+  it("婚活期間が未指定なら期間依存の計算をしない", () => {
+    const result = computeMeetupScenario({ meetingsPerMonth: 2, months: null, probabilityPerCandidate: 0.1 });
+    expect(result.available).toBe(false);
+    expect(result.probability).toBeNull();
+    expect(result.reason).toContain("婚活期間");
+  });
+
   it("確率が未設定なら算出しない", () => {
     const result = computeMeetupScenario({ meetingsPerMonth: 2, months: 12, probabilityPerCandidate: null });
     expect(result.available).toBe(false);

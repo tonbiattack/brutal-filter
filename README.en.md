@@ -59,12 +59,14 @@ For men aged 25–34 and never married, relaxing the income floor from ¥8M to �
 
 ## Dating simulator
 
-The "婚活シミュレーター" tab keeps the partner conditions separate from your own attributes. Your attributes never enter the population estimate, the share URL or the share image.
+The "婚活シミュレーター" tab keeps the partner conditions separate from your own attributes. Your attributes never enter the population estimate, the default share URL or the share image.
 
-- **Statistical position**: your income percentile among employed people of the same prefecture, sex and age band (measured); your height position from the published mean and standard deviation, assuming a normal distribution (reference only); the never-married share of the same group (census, measured).
-- **Meetup scenario**: `1 − (1 − p)^n` from the monthly new meetings you enter and the per-candidate probability p you set. p is never derived automatically. The model ignores dependence between candidates, dating duration, ageing and mutual choice, so it is not a measured probability.
+- **Optional attributes**: sex and age are required; prefecture, income, height, marital history and search period can be left unspecified. Unspecified values are kept as `null` — never imputed as zero or an average — and only that item's analysis is skipped. Income of zero is distinct from unspecified. With no prefecture, national statistics are used and the comparison universe is shown.
+- **Statistical position**: your income percentile among employed people of the same prefecture (or Japan), sex and age band (measured); your height position from the published mean and standard deviation, assuming a normal distribution (reference only); the never-married share of the same group (census, measured).
+- **Meetup scenario**: `1 − (1 − p)^n` from the monthly new meetings you enter and the per-candidate probability p you set. p is never derived automatically, and nothing duration-dependent is computed while the search period is unspecified. The model ignores dependence between candidates, dating duration, ageing and mutual choice, so it is not a measured probability.
+- **Profile credibility (optional)**: with a genuine-match rate q, a false-positive rate f and a sensitivity s, the share of self-claimed matches who genuinely match is `r = q·s / (q·s + (1−q)·f)`. Expected genuine candidates are `n·r` and the corrected scenario is `1 − (1 − r·p)^n`. It is a group-level assumption check, not a lie detector; f is swept over 0–10% as examples, not measurements.
 - **Reference statistics**: age-specific first-marriage rates, spousal age gaps and singles' dating status are shown as "算出不可" with their sources, because the necessary cross-tabulations are not published.
-- **Privacy**: your attributes are not saved, not put in the URL and not drawn on the share image. The Markdown/JSON export does include them, so review it before sharing. Nothing is sent automatically.
+- **Privacy and URLs**: your attributes are not saved and are not put in the URL unless you explicitly enable "include my input in the URL" (`us=1`); that URL can persist in browser history or access logs, so share it carefully. The Markdown/JSON export includes them, so review it before sharing. Nothing is sent automatically. `mode=marriage` opens this tab, and the partner conditions reuse `s/a/p/m/i/h`.
 
 ## How the estimate works
 

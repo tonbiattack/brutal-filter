@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ageClasses } from "./dataset";
-import { DEFAULT_CONDITIONS, parseConditions, parseScenarioList, serializeConditions } from "./url";
+import {
+  DEFAULT_CONDITIONS,
+  parseConditions,
+  parseScenarioList,
+  parseSelf,
+  parseShareState,
+  serializeConditions,
+  serializeSelf,
+} from "./url";
 
 describe("URL の条件", () => {
   it("条件をクエリにして戻すと同じ条件になる", () => {
@@ -133,5 +141,71 @@ describe("身長の範囲と比較用の条件セット", () => {
     expect(list[0].conditions.incomeMin).toBe(300);
     expect(list[1].conditions.prefectures).toEqual(["13000"]);
     expect(list[1].conditions.heightMin).toBe(170);
+  });
+});
+
+describe("モードと自分の入力の共有", () => {
+  it("mode=marriage でシミュレーター、無指定なら人口推計", () => {
+    expect(parseShareState("?mode=marriage").mode).toBe("simulator");
+    expect(parseShareState("").mode).toBe("estimate");
+    expect(parseShareState("?mode=unknown").mode).toBe("estimate");
+  });
+
+  it("自分の入力は us=1 のときだけ復元する", () => {
+    expect(parseShareState("?mode=marriage").self).toBeNull();
+    expect(parseShareState("?mode=marriage&us=1&usx=female&usa=33").self).not.toBeNull();
+  });
+
+  it("未指定と0円を区別して復元する", () => {
+    const withZero = parseShareState("?us=1&usx=male&usa=30&usi=0&ush=170").self;
+    expect(withZero?.income).toBe(0);
+    expect(withZero?.height).toBe(170);
+    expect(withZero?.prefecture).toBeNull();
+    expect(withZero?.marital).toBeNull();
+    expect(withZero?.months).toBeNull();
+
+    const unspecified = parseShareState("?us=1&usx=male&usa=30").self;
+    expect(unspecified?.income).toBeNull();
+    expect(unspecified?.height).toBeNull();
+  });
+
+  it("不正な自分の入力は安全に落とす", () => {
+    expect(parseShareState("?us=1&usx=x&usa=30").self).toBeNull();
+    expect(parseShareState("?us=1&usx=male&usa=12").self).toBeNull();
+    const parsed = parseShareState("?us=1&usx=male&usa=30&usi=333&ush=300&usp=99999&usm=married&usd=7").self;
+    expect(parsed?.income).toBeNull();
+    expect(parsed?.height).toBeNull();
+    expect(parsed?.prefecture).toBeNull();
+    expect(parsed?.marital).toBeNull();
+    expect(parsed?.months).toBeNull();
+  });
+
+  it("自分の入力をシリアライズして戻せる（0 と未指定を保つ）", () => {
+    const self = {
+      sex: "female" as const,
+      age: 41,
+      prefecture: "13000" as string | null,
+      income: 0 as number | null,
+      height: null as number | null,
+      marital: "divorced" as const,
+      months: 6 as number | null,
+    };
+    const params = serializeSelf(self);
+    params.set("us", "1");
+    const parsed = parseSelf(params);
+    expect(parsed).toEqual(self);
+  });
+
+  it("婚活期間は自分の入力とシナリオで共有する", () => {
+    const state = parseShareState("?mode=marriage&us=1&usx=male&usa=30&usd=24&ue=3");
+    expect(state.meetup.months).toBe(24);
+    expect(state.meetup.meetingsPerMonth).toBe(3);
+  });
+
+  it("人口推計の旧URLはそのまま読める", () => {
+    const state = parseShareState("?s=female&a=3-6&p=13000&m=never&i=500");
+    expect(state.mode).toBe("estimate");
+    expect(state.self).toBeNull();
+    expect(state.conditions.sex).toBe("female");
   });
 });

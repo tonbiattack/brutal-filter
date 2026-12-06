@@ -14,26 +14,31 @@ export const SELF_MARITAL_CHOICES: { value: SelfMarital; label: string }[] = [
 export const MIN_SELF_AGE = 18;
 export const MAX_SELF_AGE = 79;
 
+/**
+ * 自分の属性。性別と年齢だけが必須で、それ以外は未指定（null）を選べる。
+ * 未指定を 0 や平均値で補完しない。年収 0 は「収入なし」の実測値で、未指定とは別物。
+ */
 export interface SelfProfile {
   sex: Sex;
   age: number;
-  prefecture: string;
-  /** 万円。0 は「収入なし」として扱う。 */
-  income: number;
-  height: number;
-  marital: SelfMarital;
-  /** 婚活期間（月数）。0 は期間を設定していない状態。 */
-  months: number;
+  /** 居住都道府県。null は未指定（全国の統計を使う）。 */
+  prefecture: string | null;
+  /** 万円。0 は「収入なし」、null は未指定。 */
+  income: number | null;
+  height: number | null;
+  marital: SelfMarital | null;
+  /** 婚活期間（月数）。null は未設定。 */
+  months: number | null;
 }
 
 export const DEFAULT_SELF: SelfProfile = {
   sex: "male",
   age: 30,
-  prefecture: "13000",
-  income: 500,
-  height: 170,
-  marital: "never",
-  months: 12,
+  prefecture: null,
+  income: null,
+  height: null,
+  marital: null,
+  months: null,
 };
 
 /** 年齢（各歳）から国勢調査の5歳階級コードを返す。対応しない年齢は null。 */
@@ -69,7 +74,7 @@ function estatAgeCodeFor(ageCode: string): string | null {
   return map[ageCode] ?? null;
 }
 
-export type PositionKind = "measured" | "assumed" | "unavailable";
+export type PositionKind = "measured" | "assumed" | "unavailable" | "unspecified";
 
 export interface PositionStat {
   kind: PositionKind;
@@ -84,7 +89,7 @@ export interface PositionStat {
   reason?: string;
 }
 
-const noStat = (reason: string, detail: string): PositionStat => ({
+const unavailableStat = (reason: string, detail: string): PositionStat => ({
   kind: "unavailable",
   percentile: null,
   headline: "算出不可",
@@ -94,35 +99,61 @@ const noStat = (reason: string, detail: string): PositionStat => ({
   reason,
 });
 
+const unspecifiedStat = (what: string, detail: string): PositionStat => ({
+  kind: "unspecified",
+  percentile: null,
+  headline: "未指定",
+  detail,
+  denominator: "—",
+  source: "—",
+  reason: `${what}が未指定のため、この項目の分析は行いません。`,
+});
+
+const REGION_NAME: Record<string, string> = {
+  "00000": "全国",
+};
+
+function regionLabel(code: string | null): string {
+  if (code === null) return REGION_NAME["00000"];
+  return prefectureLabel(code);
+}
+
 /**
- * 同年代・同性・同一都道府県の有業者の所得分布のどこに自分がいるかを返す。
+ * 同年代・同性・同一都道府県（未指定なら全国）の有業者の所得分布のどこに自分がいるかを返す。
  * 所得階級の中では一様に分布していると仮定して線形に補間する。
  * 分母は所得階級が判明している有業者で、不詳・無業者は含めない。
  */
 export function incomePosition(dataset: Dataset, self: SelfProfile): PositionStat {
+  if (self.income === null) {
+    return unspecifiedStat(
+      "年収",
+      "年収を入力すると、同じ区分の所得分布のどこにいるかを表示します。未入力のあいだは0円として扱いません。",
+    );
+  }
   const ageCode = censusAgeCodeFor(self.age);
   if (!ageCode) {
-    return noStat("年齢が集計区分の範囲外です。", "15〜120歳の範囲で入力してください。");
+    return unavailableStat("年齢が集計区分の範囲外です。", "15〜120歳の範囲で入力してください。");
   }
   const estatCode = estatAgeCodeFor(ageCode);
+  const regionCode = self.prefecture ?? "00000";
   const cell = estatCode
-    ? dataset.income[self.prefecture]?.[self.sex]?.[estatCode]?.any
+    ? dataset.income[regionCode]?.[self.sex]?.[estatCode]?.any
     : undefined;
   if (!cell) {
-    return noStat(
-      "この都道府県・性別・年齢の所得分布が公表されていません。",
+    return unavailableStat(
+      `${regionLabel(self.prefecture)}・この性別・年齢の所得分布が公表されていません。`,
       "所得の位置づけは、所得階級別の有業者数が公表されている範囲でのみ表示できます。",
     );
   }
   if (cell.flags.missing || cell.flags.suppressed) {
-    return noStat(
+    return unavailableStat(
       "この区分の所得階級が秘匿または欠測です。",
       "原表で値が秘匿（X）または欠測のため、分布を復元できません。",
     );
   }
   const known = cell.byClass.reduce((sum, value) => sum + value, 0);
   if (known <= 0) {
-    return noStat(
+    return unavailableStat(
       "所得階級の内訳が公表されていません。",
       "有業者数はありますが、所得階級別の内訳がないため位置づけを出せません。",
     );
@@ -158,20 +189,26 @@ export function incomePosition(dataset: Dataset, self: SelfProfile): PositionSta
       percent === 0
         ? "同じ区分の有業者のうち、あなたより収入が低い人はごくわずかです。"
         : `同じ区分の有業者のうち、約${percent}%があなたより低い収入です。`,
-    denominator: `${prefectureLabel(self.prefecture)}・${self.sex === "male" ? "男性" : "女性"}・${self.age}歳（${ageCode.replace("_", "〜").replace("85〜plus", "85歳以上")}）の有業者のうち、所得階級が判明している人`,
+    denominator: `${regionLabel(self.prefecture)}・${self.sex === "male" ? "男性" : "女性"}・${self.age}歳（${ageCode.replace("_", "〜").replace("85〜plus", "85歳以上")}）の有業者のうち、所得階級が判明している人`,
     source: "令和4年就業構造基本調査 第23表（10歳刻みの年齢区分）",
   };
 }
 
 /** 同年代・同性の身長分布（平均・標準偏差）から、自分より低い人の割合を返す。 */
 export function heightPosition(dataset: Dataset, self: SelfProfile): PositionStat {
+  if (self.height === null) {
+    return unspecifiedStat(
+      "身長",
+      "身長を入力すると、同年代・同性の分布のどこにいるかを表示します。",
+    );
+  }
   const ageCode = censusAgeCodeFor(self.age);
   if (!ageCode) {
-    return noStat("年齢が集計区分の範囲外です。", "15〜120歳の範囲で入力してください。");
+    return unavailableStat("年齢が集計区分の範囲外です。", "15〜120歳の範囲で入力してください。");
   }
   const stat = dataset.meta.height[self.sex]?.[ageCode];
   if (!stat || stat.n <= 0 || stat.sd <= 0) {
-    return noStat(
+    return unavailableStat(
       "この性別・年齢の身長の平均・標準偏差が公表されていません。",
       "身長の位置づけは、平均値と標準偏差が公表されている年齢階級でのみ表示できます。",
     );
@@ -196,31 +233,42 @@ export interface NeverShare {
   reason?: string;
 }
 
-/** 同年代・同性・同一都道府県の未婚率（国勢調査の実測値）。 */
+/**
+ * 同年代・同性の未婚率（国勢調査の実測値）。
+ * 居住地が未指定のときは全国の値を使い、そのことを reason に残す。
+ */
 export function neverMarriedShare(
   dataset: Dataset,
   self: SelfProfile,
 ): NeverShare {
   const ageCode = censusAgeCodeFor(self.age);
-  const cell = ageCode
-    ? dataset.census[self.prefecture]?.[self.sex]?.[ageCode]
-    : undefined;
+  if (!ageCode) {
+    return { available: false, share: null, base: 0, reason: "年齢が集計区分の範囲外です。" };
+  }
+  const regionCode = self.prefecture ?? "00000";
+  const cell = dataset.census[regionCode]?.[self.sex]?.[ageCode];
   if (!cell || cell.any <= 0) {
-    return { available: false, share: null, base: 0, reason: "この区分の国勢調査の値がありません。" };
+    return {
+      available: false,
+      share: null,
+      base: 0,
+      reason: `${regionLabel(self.prefecture)}のこの区分の国勢調査の値がありません。`,
+    };
   }
   return { available: true, share: cell.never / cell.any, base: cell.any, reason: undefined };
 }
 
 export interface MeetupInputs {
   meetingsPerMonth: number;
-  months: number;
+  /** 婚活期間（月数）。null は未設定で、期間依存の計算をしない。 */
+  months: number | null;
   /** 候補者1人あたりの婚姻成立確率（0〜1）。未設定は null。 */
   probabilityPerCandidate: number | null;
 }
 
 export const DEFAULT_MEETUP: MeetupInputs = {
   meetingsPerMonth: 2,
-  months: 12,
+  months: null,
   probabilityPerCandidate: null,
 };
 
@@ -242,6 +290,15 @@ export function computeMeetupScenario(inputs: MeetupInputs): MeetupScenario {
     "出会いの重複、交際期間、年齢の変化、相互選択、候補者数の上限を反映しない単純化モデルです。",
     "期間内に結婚できる実測確率ではなく、個人の価値や選ばれやすさを示すものでもありません。",
   ];
+  if (inputs.months === null) {
+    return {
+      available: false,
+      n: 0,
+      probability: null,
+      reason: "婚活期間が未指定です。期間を選ぶと、期間に依存するシナリオを計算します。",
+      warnings,
+    };
+  }
   if (inputs.probabilityPerCandidate === null) {
     return {
       available: false,

@@ -1493,6 +1493,15 @@ table.heatmap tbody th {
     min-width: 560px;
   }
 
+  .data-table.text-first.credibility-table {
+    min-width: 0;
+  }
+
+  .credibility-table td:first-child,
+  .credibility-table thead th:first-child {
+    min-width: 0;
+  }
+
   .data-table.text-first td,
   .data-table.text-first thead th {
     white-space: nowrap;
@@ -1714,6 +1723,65 @@ table.heatmap tbody th {
 .kind-unknown {
   color: var(--text-sub);
   border-color: var(--rule);
+}
+
+.kind-unspecified {
+  color: var(--text-sub);
+  border-color: var(--rule);
+  border-style: dotted;
+}
+
+.credibility-panel,
+.share-panel {
+  margin-top: 18px;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+.credibility-panel .field-check,
+.share-panel .field-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.credibility-panel .field-check input,
+.share-panel .field-check input {
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+  flex: none;
+}
+
+.credibility-result {
+  margin: 16px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.credibility-table {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.credibility-table th,
+.credibility-table td {
+  padding: 8px 4px;
+  font-size: 0.8rem;
+}
+
+.credibility-table caption {
+  text-align: left;
+  color: var(--text-sub);
+  font-size: 0.84rem;
+  padding-bottom: 8px;
+}
+
+.share-panel .export-actions {
+  margin: 12px 0;
 }
 
 .reference-list {

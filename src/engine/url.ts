@@ -1,4 +1,13 @@
 import { ageClasses, HEIGHT_OPTIONS, INCOME_MAX_OPTIONS, INCOME_OPTIONS, prefectures } from "./dataset";
+import { type CredibilityInputs } from "./credibility";
+import {
+  DEFAULT_MEETUP,
+  MAX_SELF_AGE,
+  MIN_SELF_AGE,
+  type MeetupInputs,
+  type SelfMarital,
+  type SelfProfile,
+} from "./simulator";
 import type { Conditions, Marital, Sex } from "./types";
 
 const SEXES: Sex[] = ["male", "female"];
@@ -145,14 +154,158 @@ export function parseConditions(search: string): Conditions {
   return conditions;
 }
 
-export function currentUrl(conditions: Conditions, scenarios: Scenario[] = []): string {
+export type UrlMode = "estimate" | "simulator";
+
+/** 婚活シミュレーターの状態。モードと、任意で含める自分の入力をまとめる。 */
+export interface ShareOptions {
+  mode?: UrlMode;
+  self?: SelfProfile;
+  meetup?: MeetupInputs;
+  credibility?: CredibilityInputs;
+  /** 自分の入力をURLに含めるか。既定は false（個人情報を残さない）。 */
+  includeSelf?: boolean;
+}
+
+const SELF_MARITALS: SelfMarital[] = ["never", "widowed", "divorced"];
+const SELF_INCOME_OPTIONS = [...INCOME_OPTIONS, 1200, 1500];
+const SELF_MONTHS = [0, 3, 6, 12, 24, 36, 60];
+
+function optionalNumber(raw: string | null): number | null {
+  if (raw === null || raw === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** 自分の入力をURLパラメーターにする。未指定は「パラメーターを置かない」で表す。 */
+export function serializeSelf(self: SelfProfile): URLSearchParams {
+  const params = new URLSearchParams();
+  params.set("usx", self.sex);
+  params.set("usa", String(self.age));
+  if (self.prefecture) params.set("usp", self.prefecture);
+  if (self.income !== null) params.set("usi", String(self.income));
+  if (self.height !== null) params.set("ush", String(self.height));
+  if (self.marital) params.set("usm", self.marital);
+  if (self.months !== null) params.set("usd", String(self.months));
+  return params;
+}
+
+/** us=1 のときだけ自分の入力を復元する。未指定・0・欠損を区別する。 */
+export function parseSelf(params: URLSearchParams): SelfProfile | null {
+  if (params.get("us") !== "1") return null;
+  const sex = params.get("usx");
+  const ageRaw = params.get("usa");
+  if (sex !== "male" && sex !== "female") return null;
+  const age = Number(ageRaw);
+  if (!Number.isFinite(age) || age < MIN_SELF_AGE || age > MAX_SELF_AGE) return null;
+
+  const prefecture = params.get("usp");
+  const income = optionalNumber(params.get("usi"));
+  const height = optionalNumber(params.get("ush"));
+  const marital = params.get("usm");
+  const months = optionalNumber(params.get("usd"));
+
+  return {
+    sex,
+    age,
+    prefecture: prefecture && prefectures.some((p) => p.code === prefecture && p.code !== "00000") ? prefecture : null,
+    income:
+      income !== null && SELF_INCOME_OPTIONS.includes(income) && income >= 0 && income <= 2000
+        ? income
+        : null,
+    height: height !== null && height >= 150 && height <= 190 ? height : null,
+    marital: marital && SELF_MARITALS.includes(marital as SelfMarital) ? (marital as SelfMarital) : null,
+    months: months !== null && SELF_MONTHS.includes(months) ? months : null,
+  };
+}
+
+function serializeAnalysis(meetup: MeetupInputs, credibility: CredibilityInputs): URLSearchParams {
+  const params = new URLSearchParams();
+  params.set("ue", String(meetup.meetingsPerMonth));
+  if (meetup.probabilityPerCandidate !== null) {
+    params.set("upr", String(Math.round(meetup.probabilityPerCandidate * 1000) / 10));
+  }
+  if (credibility.enabled) {
+    params.set("uc", "1");
+    if (credibility.q !== null) params.set("uq", String(Math.round(credibility.q * 10000) / 100));
+    if (credibility.falsePositive !== null) {
+      params.set("uf", String(Math.round(credibility.falsePositive * 10000) / 100));
+    }
+    if (credibility.sensitivity !== null) {
+      params.set("usen", String(Math.round(credibility.sensitivity * 10000) / 100));
+    }
+  }
+  return params;
+}
+
+function parseAnalysis(params: URLSearchParams): { meetup: MeetupInputs; credibility: CredibilityInputs } {
+  const meetings = optionalNumber(params.get("ue"));
+  const pRaw = optionalNumber(params.get("upr"));
+  const meetup: MeetupInputs = {
+    meetingsPerMonth: meetings !== null && meetings >= 0 && meetings <= 100 ? meetings : DEFAULT_MEETUP.meetingsPerMonth,
+    months: null,
+    probabilityPerCandidate:
+      pRaw !== null && pRaw >= 0 && pRaw <= 100 ? pRaw / 100 : null,
+  };
+
+  const percent = (raw: string | null): number | null => {
+    const value = optionalNumber(raw);
+    return value !== null && value >= 0 && value <= 100 ? value / 100 : null;
+  };
+
+  const credibility: CredibilityInputs = {
+    enabled: params.get("uc") === "1",
+    q: percent(params.get("uq")),
+    falsePositive: percent(params.get("uf")),
+    sensitivity: percent(params.get("usen")),
+  };
+
+  return { meetup, credibility };
+}
+
+export interface ShareState {
+  mode: UrlMode;
+  conditions: Conditions;
+  scenarios: Scenario[];
+  self: SelfProfile | null;
+  meetup: MeetupInputs;
+  credibility: CredibilityInputs;
+}
+
+/** モード・相手条件・保存条件・（明示時のみ）自分の入力をまとめて復元する。 */
+export function parseShareState(search: string): ShareState {
+  const params = new URLSearchParams(search);
+  const analysis = parseAnalysis(params);
+  const self = parseSelf(params);
+  return {
+    mode: params.get("mode") === "marriage" ? "simulator" : "estimate",
+    conditions: parseConditions(search),
+    scenarios: parseScenarioList(params),
+    self,
+    meetup: { ...analysis.meetup, months: self?.months ?? null },
+    credibility: analysis.credibility,
+  };
+}
+
+export function currentUrl(
+  conditions: Conditions,
+  scenarios: Scenario[] = [],
+  options: ShareOptions = {},
+): string {
   const { origin, pathname } = window.location;
-  const query = serializeConditions(conditions);
-  const extra = scenarios
-    .slice(0, MAX_SCENARIOS)
-    .map((scenario) => `sc=${encodeURIComponent(serializeConditions(scenario.conditions))}`)
-    .join("&");
-  return `${origin}${pathname}?${query}${extra ? `&${extra}` : ""}`;
+  const params = new URLSearchParams(serializeConditions(conditions));
+  if (options.mode === "simulator") params.set("mode", "marriage");
+  for (const scenario of scenarios.slice(0, MAX_SCENARIOS)) {
+    params.append("sc", serializeConditions(scenario.conditions));
+  }
+  if (options.mode === "simulator" && options.includeSelf && options.self) {
+    params.set("us", "1");
+    const selfParams = serializeSelf(options.self);
+    selfParams.forEach((value, key) => params.set(key, value));
+    if (options.meetup && options.credibility) {
+      serializeAnalysis(options.meetup, options.credibility).forEach((value, key) => params.set(key, value));
+    }
+  }
+  return `${origin}${pathname}?${params.toString()}`;
 }
 
 /** 比較用の条件セットをURLから復元する。壊れた値は既定条件に丸める。 */

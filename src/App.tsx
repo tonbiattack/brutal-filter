@@ -16,9 +16,11 @@ import {
   MAX_SCENARIOS,
   parseConditions,
   parseScenarioList,
+  parseShareState,
   type Scenario,
 } from "./engine/url";
-import { DEFAULT_SELF, type SelfProfile } from "./engine/simulator";
+import { DEFAULT_SELF, type MeetupInputs, type SelfProfile } from "./engine/simulator";
+import { DEFAULT_CREDIBILITY, type CredibilityInputs } from "./engine/credibility";
 import type { Conditions } from "./engine/types";
 
 type Theme = PosterTheme;
@@ -57,6 +59,8 @@ function initialScenarios(): Scenario[] {
   }
 }
 
+const INITIAL_SHARE = parseShareState(window.location.search);
+
 export function App() {
   const [conditions, setConditions] = useState<Conditions>(() =>
     parseConditions(window.location.search),
@@ -64,15 +68,23 @@ export function App() {
   const [scenarios, setScenarios] = useState<Scenario[]>(initialScenarios);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [copied, setCopied] = useState(false);
-  const [mode, setMode] = useState<Mode>("estimate");
-  const [self, setSelf] = useState<SelfProfile>({
-    ...DEFAULT_SELF,
-    prefecture: typeof conditions.prefectures[0] === "string" && conditions.prefectures[0] !== "00000" ? conditions.prefectures[0] : "13000",
-  });
-  const [partner, setPartner] = useState<Conditions>({
-    ...DEFAULT_CONDITIONS,
-    maritals: ["never"],
-    sex: conditions.sex === "male" ? "female" : "male",
+  const [mode, setMode] = useState<Mode>(INITIAL_SHARE.mode);
+  const [self, setSelf] = useState<SelfProfile>(INITIAL_SHARE.self ?? DEFAULT_SELF);
+  const [meetup, setMeetup] = useState<MeetupInputs>(INITIAL_SHARE.meetup);
+  const [credibility, setCredibility] = useState<CredibilityInputs>(
+    INITIAL_SHARE.credibility.enabled ? INITIAL_SHARE.credibility : DEFAULT_CREDIBILITY,
+  );
+  const [includeSelf, setIncludeSelf] = useState(INITIAL_SHARE.self !== null);
+  const [partner, setPartner] = useState<Conditions>(() => {
+    if (INITIAL_SHARE.mode === "simulator") {
+      const maritals = INITIAL_SHARE.conditions.maritals.filter((marital) => marital !== "married");
+      return { ...INITIAL_SHARE.conditions, maritals: maritals.length > 0 ? maritals : ["any"] };
+    }
+    return {
+      ...DEFAULT_CONDITIONS,
+      maritals: ["never"],
+      sex: INITIAL_SHARE.conditions.sex === "male" ? "female" : "male",
+    };
   });
 
   const changePartner = useCallback((next: Conditions) => {
@@ -112,10 +124,44 @@ export function App() {
   }, [scenarios]);
 
   useEffect(() => {
-    if (mode !== "estimate") return;
-    const url = currentUrl(conditions, scenarios);
-    window.history.replaceState(null, "", url);
-  }, [conditions, scenarios, mode]);
+    const next =
+      mode === "estimate"
+        ? currentUrl(conditions, scenarios, { mode: "estimate" })
+        : currentUrl(partner, [], {
+            mode: "simulator",
+            self,
+            meetup,
+            credibility,
+            includeSelf,
+          });
+    const currentMode = new URLSearchParams(window.location.search).get("mode") === "marriage" ? "simulator" : "estimate";
+    if (currentMode !== mode) {
+      window.history.pushState(null, "", next);
+    } else {
+      window.history.replaceState(null, "", next);
+    }
+  }, [conditions, scenarios, mode, partner, self, meetup, credibility, includeSelf]);
+
+  // ブラウザの戻る・進むでタブと条件を復元する
+  useEffect(() => {
+    const onPopState = () => {
+      const state = parseShareState(window.location.search);
+      setMode(state.mode);
+      if (state.mode === "simulator") {
+        const maritals = state.conditions.maritals.filter((marital) => marital !== "married");
+        setPartner({ ...state.conditions, maritals: maritals.length > 0 ? maritals : ["any"] });
+      } else {
+        setConditions(state.conditions);
+        setScenarios(state.scenarios);
+      }
+      setSelf(state.self ?? DEFAULT_SELF);
+      setMeetup(state.meetup);
+      setCredibility(state.credibility.enabled ? state.credibility : DEFAULT_CREDIBILITY);
+      setIncludeSelf(state.self !== null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const copyUrl = useCallback(() => {
     const url = currentUrl(conditions, scenarios);
@@ -363,6 +409,12 @@ export function App() {
           dataset={dataset}
           self={self}
           onSelfChange={setSelf}
+          meetup={meetup}
+          onMeetupChange={setMeetup}
+          credibility={credibility}
+          onCredibilityChange={setCredibility}
+          includeSelf={includeSelf}
+          onIncludeSelfChange={setIncludeSelf}
           partner={partner}
           onPartnerChange={changePartner}
           onPartnerReset={() => setPartner({ ...DEFAULT_CONDITIONS, maritals: ["never"], sex: partner.sex })}
