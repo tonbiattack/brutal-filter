@@ -256,7 +256,105 @@ export function buildExportPayload({
   };
 }
 
-export function toJson(payload: ExportPayload): string {
+export interface SimulatorExport {
+  self: {
+    sex: string;
+    sexLabel: string;
+    age: number;
+    prefecture: string;
+    prefectureLabel: string;
+    income: number;
+    height: number;
+    marital: string;
+    maritalLabel: string;
+    months: number;
+  };
+  partner: ExportPayload["conditions"];
+  positions: {
+    income: { kind: string; percentile: number | null; headline: string; detail: string; denominator: string; source: string };
+    height: { kind: string; percentile: number | null; headline: string; detail: string; denominator: string; source: string };
+    neverMarried: { available: boolean; share: number | null; base: number };
+  };
+  meetup: {
+    meetingsPerMonth: number;
+    months: number;
+    probabilityPerCandidate: number | null;
+    n: number;
+    probability: number | null;
+    available: boolean;
+    reason: string | null;
+    warnings: string[];
+  };
+  personalDataWarning: string;
+}
+
+export type SimulatorPayload = ExportPayload & { simulator: SimulatorExport };
+
+export const PERSONAL_DATA_WARNING =
+  "このファイルには、あなたが入力した性別・年齢・都道府県・年収・身長・婚姻歴が含まれます。共有する前に内容を確認してください（アプリが自動で送信することはありません）。";
+
+export function buildSimulatorPayload(args: {
+  dataset: Dataset;
+  estimate: Estimate;
+  scenarios: Scenario[];
+  shareUrl?: string | null;
+  generatedAt?: string;
+  self: {
+    sex: string;
+    age: number;
+    prefecture: string;
+    income: number;
+    height: number;
+    marital: string;
+    months: number;
+  };
+  positions: {
+    income: { kind: string; percentile: number | null; headline: string; detail: string; denominator: string; source: string };
+    height: { kind: string; percentile: number | null; headline: string; detail: string; denominator: string; source: string };
+    neverMarried: { available: boolean; share: number | null; base: number };
+  };
+  meetup: {
+    meetingsPerMonth: number;
+    months: number;
+    probabilityPerCandidate: number | null;
+    n: number;
+    probability: number | null;
+    available: boolean;
+    reason: string | null;
+    warnings: string[];
+  };
+}): SimulatorPayload {
+  const base = buildExportPayload(args);
+  const selfMarital =
+    args.self.marital === "never"
+      ? "未婚（一度も結婚していない）"
+      : args.self.marital === "widowed"
+        ? "死別"
+        : "離別";
+  return {
+    ...base,
+    simulator: {
+      self: {
+        sex: args.self.sex,
+        sexLabel: SEX_LABEL[args.self.sex] ?? args.self.sex,
+        age: args.self.age,
+        prefecture: args.self.prefecture,
+        prefectureLabel: prefectureListLabel([args.self.prefecture]),
+        income: args.self.income,
+        height: args.self.height,
+        marital: args.self.marital,
+        maritalLabel: selfMarital,
+        months: args.self.months,
+      },
+      partner: base.conditions,
+      positions: args.positions,
+      meetup: args.meetup,
+      personalDataWarning: PERSONAL_DATA_WARNING,
+    },
+  };
+}
+
+export function toJson(payload: ExportPayload | SimulatorPayload): string {
   return JSON.stringify(payload, null, 2);
 }
 
@@ -272,7 +370,7 @@ function countLabel(value: number, payload: ExportPayload): string {
     : `${formatJapaneseCount(value)}人`;
 }
 
-export function toMarkdown(payload: ExportPayload): string {
+export function toMarkdown(payload: ExportPayload | SimulatorPayload): string {
   const c = payload.conditions;
   const r = payload.result;
   const lines: string[] = [];
@@ -396,6 +494,51 @@ export function toMarkdown(payload: ExportPayload): string {
     ),
   );
   lines.push("");
+
+  if ("simulator" in payload) {
+    const sim = payload.simulator;
+    lines.push("## 婚活シミュレーター");
+    lines.push("");
+    lines.push(`> ${sim.personalDataWarning}`);
+    lines.push("");
+    lines.push("### 自分の条件");
+    lines.push("");
+    lines.push(`- 性別: ${sim.self.sexLabel}`);
+    lines.push(`- 年齢: ${sim.self.age}歳`);
+    lines.push(`- 都道府県: ${sim.self.prefectureLabel}`);
+    lines.push(`- 年収: ${sim.self.income}万円`);
+    lines.push(`- 身長: ${sim.self.height}cm`);
+    lines.push(`- 婚姻歴: ${sim.self.maritalLabel}`);
+    lines.push(`- 婚活期間: ${sim.self.months}か月`);
+    lines.push("");
+    lines.push("### 統計上の位置づけ（個人の価値ではありません）");
+    lines.push("");
+    lines.push(`- 年収: ${sim.positions.income.headline}（${sim.positions.income.kind === "measured" ? "実測分布" : sim.positions.income.kind === "assumed" ? "仮定" : "算出不可"}）`);
+    lines.push(`  - ${sim.positions.income.detail}`);
+    lines.push(`  - 分母: ${sim.positions.income.denominator}`);
+    lines.push(`  - 出典: ${sim.positions.income.source}`);
+    lines.push(`- 身長: ${sim.positions.height.headline}（仮定：正規近似）`);
+    lines.push(`  - ${sim.positions.height.detail}`);
+    lines.push(`  - 出典: ${sim.positions.height.source}`);
+    if (sim.positions.neverMarried.available && sim.positions.neverMarried.share !== null) {
+      lines.push(`- 同年代・同性・同一都道府県の未婚率: ${formatPercentage(sim.positions.neverMarried.share * 100)}（母数 ${formatJapaneseCount(sim.positions.neverMarried.base)}人）`);
+    } else {
+      lines.push("- 同年代・同性・同一都道府県の未婚率: 算出不可");
+    }
+    lines.push("");
+    lines.push("### 出会いと成立のシナリオ（仮定）");
+    lines.push("");
+    lines.push("- この計算は、各候補者について独立・一定の成立確率 p、期間内の候補者数 n を仮定した単純化モデルです。");
+    lines.push(`- 月間の出会い: ${sim.meetup.meetingsPerMonth}人 / 婚活期間: ${sim.meetup.months}か月 / 候補者数 n: ${sim.meetup.n}人`);
+    if (sim.meetup.available && sim.meetup.probability !== null) {
+      lines.push(`- 候補者1人あたりの成立確率（仮定）: ${((sim.meetup.probabilityPerCandidate ?? 0) * 100).toFixed(1)}%`);
+      lines.push(`- 期間内の成立確率（1 − (1 − p)^n）: ${(sim.meetup.probability * 100).toFixed(1)}%`);
+    } else {
+      lines.push(`- シナリオ: 算出不可（${sim.meetup.reason ?? "条件が未設定です"}）`);
+    }
+    for (const warning of sim.meetup.warnings) lines.push(`- 注意: ${warning}`);
+    lines.push("");
+  }
 
   lines.push("## 出典");
   lines.push("");

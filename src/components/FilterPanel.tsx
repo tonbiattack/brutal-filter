@@ -19,6 +19,12 @@ interface Props {
   conditions: Conditions;
   onChange: (next: Conditions) => void;
   onReset: () => void;
+  /** 見出し。婚活シミュレーターでは「相手の希望条件」として使う。 */
+  title?: string;
+  /** 見出しの id。同じ画面に複数置く場合に重複を避ける。 */
+  headingId?: string;
+  /** 婚活の相手としては有配偶者を選べないため、選択肢から外す。 */
+  excludeMarried?: boolean;
 }
 
 const MARITAL_CHOICES: { value: Marital; label: string }[] = [
@@ -28,7 +34,14 @@ const MARITAL_CHOICES: { value: Marital; label: string }[] = [
   { value: "divorced", label: "離別" },
 ];
 
-export function FilterPanel({ conditions, onChange, onReset }: Props) {
+export function FilterPanel({
+  conditions,
+  onChange,
+  onReset,
+  title = "条件",
+  headingId = "filters-heading",
+  excludeMarried = false,
+}: Props) {
   const [query, setQuery] = useState("");
   const update = (patch: Partial<Conditions>) => onChange({ ...conditions, ...patch });
 
@@ -88,9 +101,9 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
     conditions.maritals.length === 3;
 
   return (
-    <section className="filters" aria-labelledby="filters-heading">
+    <section className="filters" aria-labelledby={headingId}>
       <div className="filters-head">
-        <h2 id="filters-heading">条件</h2>
+        <h2 id={headingId}>{title}</h2>
         <button type="button" className="text-button" onClick={onReset}>
           リセット
         </button>
@@ -216,7 +229,7 @@ export function FilterPanel({ conditions, onChange, onReset }: Props) {
           <span>こだわらない（総数）</span>
         </label>
         <div className="check-grid">
-          {MARITAL_CHOICES.map((choice) => (
+          {MARITAL_CHOICES.filter((choice) => !excludeMarried || choice.value !== "married").map((choice) => (
             <label key={choice.value} className="check">
               <input
                 type="checkbox"

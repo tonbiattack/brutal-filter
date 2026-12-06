@@ -6,6 +6,7 @@ import { FilterPanel } from "./components/FilterPanel";
 import { HeatmapPanel } from "./components/HeatmapPanel";
 import { RankingPanel } from "./components/RankingPanel";
 import { ResultCard } from "./components/ResultCard";
+import { SimulatorPanel } from "./components/SimulatorPanel";
 import { dataset } from "./engine/dataset";
 import { computeEstimate } from "./engine/estimate";
 import { downloadPoster, type PosterTheme } from "./engine/poster";
@@ -17,11 +18,13 @@ import {
   parseScenarioList,
   type Scenario,
 } from "./engine/url";
+import { DEFAULT_SELF, type SelfProfile } from "./engine/simulator";
 import type { Conditions } from "./engine/types";
 
 type Theme = PosterTheme;
 
 const THEME_KEY = "brutal-filter-theme";
+type Mode = "estimate" | "simulator";
 const SCENARIO_KEY = "brutal-filter-scenarios";
 
 function initialTheme(): Theme {
@@ -61,6 +64,22 @@ export function App() {
   const [scenarios, setScenarios] = useState<Scenario[]>(initialScenarios);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [copied, setCopied] = useState(false);
+  const [mode, setMode] = useState<Mode>("estimate");
+  const [self, setSelf] = useState<SelfProfile>({
+    ...DEFAULT_SELF,
+    prefecture: typeof conditions.prefectures[0] === "string" && conditions.prefectures[0] !== "00000" ? conditions.prefectures[0] : "13000",
+  });
+  const [partner, setPartner] = useState<Conditions>({
+    ...DEFAULT_CONDITIONS,
+    maritals: ["never"],
+    sex: conditions.sex === "male" ? "female" : "male",
+  });
+
+  const changePartner = useCallback((next: Conditions) => {
+    // 婚活の相手に有配偶者は選べないため、常に取り除く
+    const maritals = next.maritals.filter((marital) => marital !== "married");
+    setPartner({ ...next, maritals: maritals.length > 0 ? maritals : ["any"] });
+  }, []);
 
   const estimate = useMemo(() => computeEstimate(dataset, conditions), [conditions]);
 
@@ -93,9 +112,10 @@ export function App() {
   }, [scenarios]);
 
   useEffect(() => {
+    if (mode !== "estimate") return;
     const url = currentUrl(conditions, scenarios);
     window.history.replaceState(null, "", url);
-  }, [conditions, scenarios]);
+  }, [conditions, scenarios, mode]);
 
   const copyUrl = useCallback(() => {
     const url = currentUrl(conditions, scenarios);
@@ -145,6 +165,27 @@ export function App() {
         </button>
       </header>
 
+      <nav className="tabs" aria-label="表示モード">
+        <button
+          type="button"
+          className={mode === "estimate" ? "tab is-active" : "tab"}
+          aria-pressed={mode === "estimate"}
+          onClick={() => setMode("estimate")}
+        >
+          人口推計
+        </button>
+        <button
+          type="button"
+          className={mode === "simulator" ? "tab is-active" : "tab"}
+          aria-pressed={mode === "simulator"}
+          onClick={() => setMode("simulator")}
+        >
+          婚活シミュレーター
+        </button>
+      </nav>
+
+      {mode === "estimate" ? (
+        <>
       <section className="intro">
         <h1>希望条件に合う人は、日本に何人いるか</h1>
         <p className="lede">
@@ -316,6 +357,19 @@ export function App() {
           ))}
         </ul>
       </section>
+        </>
+      ) : (
+        <SimulatorPanel
+          dataset={dataset}
+          self={self}
+          onSelfChange={setSelf}
+          partner={partner}
+          onPartnerChange={changePartner}
+          onPartnerReset={() => setPartner({ ...DEFAULT_CONDITIONS, maritals: ["never"], sex: partner.sex })}
+          theme={theme}
+          addScenario={addScenario}
+        />
+      )}
 
       <footer className="app-footer">
         <p>

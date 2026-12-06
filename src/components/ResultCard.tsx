@@ -20,6 +20,8 @@ interface Props {
   onCopyUrl: () => void;
   onDownloadPoster: () => void;
   copied: boolean;
+  /** 主ボタンの文言。婚活シミュレーターでは「比較に追加」として使う。 */
+  primaryLabel?: string;
 }
 
 const MARITAL_WORD: Record<Marital, string> = {
@@ -53,7 +55,14 @@ function Unavailable({ reason }: { reason: string | null }) {
   );
 }
 
-export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, copied }: Props) {
+export function ResultCard({
+  dataset,
+  estimate,
+  onCopyUrl,
+  onDownloadPoster,
+  copied,
+  primaryLabel = "画像を保存",
+}: Props) {
   const { conditions } = estimate;
   const sexWord = conditions.sex === "male" ? "男性" : "女性";
   const maritalWord = conditions.maritals.includes("any")
@@ -323,9 +332,9 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
           className="button primary"
           onClick={onDownloadPoster}
           disabled={incomplete}
-          title={incomplete ? "一部の条件が算出できないため画像は作成できません" : undefined}
+          title={incomplete ? "一部の条件が算出できないため操作できません" : undefined}
         >
-          画像を保存
+          {primaryLabel}
         </button>
         <button type="button" className="button" onClick={onCopyUrl}>
           {copied ? "コピーしました" : "URLをコピー"}
@@ -393,21 +402,21 @@ export function ResultCard({ dataset, estimate, onCopyUrl, onDownloadPoster, cop
                     {row.label}
                     <span className="impact-hint">{row.relaxedLabel}にする</span>
                   </th>
-                  <td>
+                  <td data-label="外したときの人数">
                     {row.available ? (
                       <span className="nowrap">{formatJapaneseCount(shown)}人</span>
                     ) : (
                       <Unavailable reason={row.reason} />
                     )}
                   </td>
-                  <td>
+                  <td data-label="増加">
                     {row.available
                       ? (
                         <span className="nowrap">{`${delta > 0 ? "+" : ""}${formatJapaneseCount(delta)}人`}</span>
                       )
                       : "—"}
                   </td>
-                  <td>
+                  <td data-label="倍率">
                     {row.available && row.multiplier !== null ? (
                       <>
                         {row.multiplier.toFixed(1)}倍

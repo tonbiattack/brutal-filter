@@ -45,6 +45,8 @@ For men aged 25–34 and never married, relaxing the income floor from ¥8M to �
 
 ## Features
 
+- **Dating simulator**: enter your own age, income, height, marital history and search period alongside the partner conditions, and read your statistical position against the same public data
+
 - Conditions: gender, age range, multiple prefectures (with region presets and search), multiple marital statuses (never married, married, widowed, divorced, or “no spouse”), income range, optional height range.
 - Results: matching population, base population, share of the base, and one-in-N.
 - Breakdown by condition, a “remove one condition” impact table, and side-by-side comparison of 2–3 saved condition sets.
@@ -54,6 +56,15 @@ For men aged 25–34 and never married, relaxing the income floor from ¥8M to �
 - “Export data for AI analysis”: conditions, estimate, breakdown, sensitivity, sources, and caveats as Markdown or JSON (clipboard or file).
 - Sensitivity analysis for income floor and age range.
 - URL sharing, PNG export, dark/light theme, Japanese UI, mobile layout.
+
+## Dating simulator
+
+The "婚活シミュレーター" tab keeps the partner conditions separate from your own attributes. Your attributes never enter the population estimate, the share URL or the share image.
+
+- **Statistical position**: your income percentile among employed people of the same prefecture, sex and age band (measured); your height position from the published mean and standard deviation, assuming a normal distribution (reference only); the never-married share of the same group (census, measured).
+- **Meetup scenario**: `1 − (1 − p)^n` from the monthly new meetings you enter and the per-candidate probability p you set. p is never derived automatically. The model ignores dependence between candidates, dating duration, ageing and mutual choice, so it is not a measured probability.
+- **Reference statistics**: age-specific first-marriage rates, spousal age gaps and singles' dating status are shown as "算出不可" with their sources, because the necessary cross-tabulations are not published.
+- **Privacy**: your attributes are not saved, not put in the URL and not drawn on the share image. The Markdown/JSON export does include them, so review it before sharing. Nothing is sent automatically.
 
 ## How the estimate works
 

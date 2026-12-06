@@ -1565,3 +1565,307 @@ table.heatmap tbody th {
     padding-top: 8px;
   }
 }
+
+/* --- tabs --- */
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin: 22px 0 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-sub);
+  font: inherit;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tab.is-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- simulator --- */
+.simulator {
+  margin-top: 34px;
+}
+
+.sim-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  margin-top: 26px;
+}
+
+.sim-self h3 {
+  font-family: var(--serif);
+  font-size: 1.16rem;
+  margin: 0 0 14px;
+}
+
+.sim-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.sim-grid .field {
+  margin: 0;
+}
+
+.sim-boundary {
+  font-size: 0.86rem;
+  color: var(--text-sub);
+  border-left: 2px solid var(--rule);
+  padding-left: 10px;
+  margin-top: 16px;
+}
+
+.sim-result {
+  margin-top: 30px;
+}
+
+.position-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+  margin-top: 14px;
+}
+
+.position-card {
+  padding: 18px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.position-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--text-sub);
+}
+
+.position-headline {
+  font-family: var(--serif);
+  font-size: 2rem;
+  color: var(--accent);
+  margin: 8px 0 4px;
+}
+
+.position-detail {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+.position-reason {
+  color: var(--text-sub);
+  font-size: 0.86rem;
+}
+
+.position-meta {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-sub);
+}
+
+.kind {
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
+.kind-measured,
+.kind-value {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.kind-assumed,
+.kind-sharing {
+  color: var(--text);
+  border-style: dashed;
+}
+
+.kind-unavailable,
+.kind-missing,
+.kind-suppressed,
+.kind-unknown {
+  color: var(--text-sub);
+  border-color: var(--rule);
+}
+
+.reference-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.reference-list li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.reference-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.scenario-controls {
+  margin-top: 16px;
+}
+
+.percent-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.percent-input input {
+  width: 90px;
+}
+
+.scenario-result {
+  margin-top: 20px;
+  border-top: 1px solid var(--rule);
+  padding-top: 18px;
+}
+
+.scenario-statement {
+  max-width: 40em;
+}
+
+.scenario-unavailable {
+  color: var(--text-sub);
+}
+
+.scenario-warnings {
+  margin: 10px 0 0;
+  padding-left: 1.1em;
+  font-size: 0.84rem;
+  color: var(--text-sub);
+  line-height: 1.7;
+}
+
+.export-warning {
+  border: 1px solid var(--accent);
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  margin: 0 0 12px;
+}
+
+@media (max-width: 900px) {
+  .sim-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .position-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .sim-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 条件を1つ外すと: モバイルでは行を積む */
+@media (max-width: 560px) {
+  .impact .data-table thead {
+    display: none;
+  }
+
+  .impact .data-table,
+  .impact .data-table tbody,
+  .impact .data-table tr,
+  .impact .data-table th,
+  .impact .data-table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .impact .data-table tr {
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 12px 0;
+  }
+
+  .impact .data-table tr:first-child {
+    border-top: 1px solid var(--rule);
+  }
+
+  .impact .data-table th[scope="row"] {
+    border: 0;
+    padding: 0 0 6px;
+    font-weight: 600;
+  }
+
+  .impact .data-table td {
+    border: 0;
+    padding: 2px 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    text-align: right;
+  }
+
+  .impact .data-table td::before {
+    content: attr(data-label);
+    color: var(--text-sub);
+    font-size: 0.82rem;
+    font-weight: 400;
+    text-align: left;
+  }
+
+  .impact .data-table td:empty {
+    display: none;
+  }
+
+  .impact .binding {
+    display: none;
+  }
+
+  .impact .impact-hint {
+    display: block;
+  }
+}
+
+@media (max-width: 560px) {
+  .impact .data-table td[data-label="倍率"] {
+    flex-wrap: wrap;
+  }
+
+  .impact .binding {
+    display: block;
+    flex-basis: 100%;
+    text-align: right;
+    margin-top: 2px;
+  }
+}
