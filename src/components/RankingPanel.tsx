@@ -88,7 +88,7 @@ export function RankingPanel({ dataset, conditions, onApply }: Props) {
   };
 
   return (
-    <ReportSection headingId="ranking-heading" title="都道府県で見る">
+    <ReportSection headingId="ranking-heading" title="都道府県で見る" defaultOpenWide>
         <p className="report-lede">
           いまの条件のまま、都道府県ごとに数え直しました。人数は各都道府県の所得分布を掛けた推計です。色と一覧は連動しています。
         </p>

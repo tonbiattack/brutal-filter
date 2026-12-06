@@ -30,7 +30,7 @@ export function HeatmapPanel({ dataset, conditions, onApply }: Props) {
   const scaleMax = metric === "count" ? data.maxMatched : data.maxPercentage;
 
   return (
-    <ReportSection headingId="heatmap-heading" title="組み合わせで見る">
+    <ReportSection headingId="heatmap-heading" title="組み合わせで見る" defaultOpenWide>
         <p className="report-lede">
           2つの条件を同時に動かしたときの人数です。ほかの条件は固定しています。
         </p>

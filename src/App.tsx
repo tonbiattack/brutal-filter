@@ -77,6 +77,7 @@ export function App() {
     INITIAL_SHARE.credibility.enabled ? INITIAL_SHARE.credibility : DEFAULT_CREDIBILITY,
   );
   const [includeSelf, setIncludeSelf] = useState(INITIAL_SHARE.includeSelf);
+  const [methodOpen, setMethodOpen] = useState(() => window.matchMedia("(min-width: 901px)").matches);
   const [partner, setPartner] = useState<Conditions>(() => {
     if (INITIAL_SHARE.mode === "simulator") {
       return partnerConditionsFromSearch(
@@ -300,7 +301,21 @@ export function App() {
       />
 
       <section className="method" aria-labelledby="method-heading">
-        <h2 id="method-heading">推計の方法と限界</h2>
+        <h2 id="method-heading">
+          <button
+            type="button"
+            className="method-disclosure"
+            aria-expanded={methodOpen}
+            aria-controls="method-body"
+            onClick={() => setMethodOpen((value) => !value)}
+          >
+            <span>推計の方法と限界</span>
+            <span className="disclosure-mark" aria-hidden="true">
+              {methodOpen ? "−" : "＋"}
+            </span>
+          </button>
+        </h2>
+        <div id="method-body" hidden={!methodOpen}>
         <ol className="notes">
           <li>
             <span>
@@ -398,7 +413,8 @@ export function App() {
               性別・年齢・所得の交差で恋人の有無を公表している公的統計がないため、条件として提供していません。無理に推計すると根拠のない数字になるので、算出不可としています。
             </span>
           </li>
-        </ol>
+          </ol>
+        </div>
 
         <h3>出典</h3>
         <ul className="sources">

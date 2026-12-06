@@ -38,7 +38,7 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
   };
 
   return (
-    <ReportSection headingId="analysis-heading" title="条件をゆるめる・逆算する" defaultOpen>
+    <ReportSection headingId="analysis-heading" title="条件をゆるめる・逆算する" defaultOpenWide>
         <p className="report-lede">
           どの条件が効いているかを確かめ、目標の人数から条件を探せます。
         </p>
