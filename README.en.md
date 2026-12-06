@@ -77,6 +77,9 @@ The "婚活シミュレーター" tab keeps the partner conditions separate from
 
 The population base is the 2020 Census (sex × 5-year age × prefecture × marital status). Income rates come from the 2022 Employment Status Survey, applied by sex, age class, and marital class. The denominator includes employed people with unknown income and non-employed people, so they count as not meeting the income condition. Estimates are rounded to the nearest 100 because the source tables are rounded.
 
+- A national estimate and the sum of the 47 prefectures differ slightly (up to about 1.7% in our checks) because each uses a different income distribution; the base population matches exactly.
+- Representative conditions are cross-checked by an independent recomputation in `src/engine/verify.test.ts` and by tests that exercise the engine directly.
+
 See [docs/methodology.md](docs/methodology.md) for the formula, missing-data handling, and limitations (Japanese).
 
 ## FAQ

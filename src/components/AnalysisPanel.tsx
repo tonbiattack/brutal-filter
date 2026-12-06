@@ -3,6 +3,7 @@ import type { Conditions, Dataset } from "../engine/types";
 import { computeEstimate } from "../engine/estimate";
 import { ALL_AXES, AXIS_LABEL, relaxCandidates, solveTarget, type AxisKey } from "../engine/candidates";
 import { formatEstimatedCount } from "../engine/format";
+import { ReportSection } from "./ReportSection";
 
 interface Props {
   dataset: Dataset;
@@ -37,13 +38,10 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
   };
 
   return (
-    <section className="report" aria-labelledby="analysis-heading">
-      <header className="report-head">
-        <h2 id="analysis-heading">条件をゆるめる・逆算する</h2>
+    <ReportSection headingId="analysis-heading" title="条件をゆるめる・逆算する" defaultOpen>
         <p className="report-lede">
           どの条件が効いているかを確かめ、目標の人数から条件を探せます。
         </p>
-      </header>
 
       <h3 className="report-subhead">1段階だけゆるめる</h3>
       <div className="table-scroll">
@@ -190,6 +188,6 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
         逆算は、いま選んでいる選択肢の範囲で1〜2段階だけ動かして探します。見つかった条件は「変更する条件が少ない順」に並べており、
         候補どうしの優劣や結婚の可能性を示すものではありません。
       </p>
-    </section>
+    </ReportSection>
   );
 }

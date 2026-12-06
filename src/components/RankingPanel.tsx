@@ -8,6 +8,7 @@ import {
 } from "../engine/ranking";
 import { formatEstimatedCount, formatJapaneseCount, formatPercentage } from "../engine/format";
 import { prefectureLabel } from "../engine/dataset";
+import { ReportSection } from "./ReportSection";
 
 /** タイル表示用の概略位置（列, 行）。地理的な正確さより、地方ごとのまとまりを優先する。 */
 export const PREF_TILES: Record<string, [number, number]> = {
@@ -87,13 +88,10 @@ export function RankingPanel({ dataset, conditions, onApply }: Props) {
   };
 
   return (
-    <section className="report" aria-labelledby="ranking-heading">
-      <header className="report-head">
-        <h2 id="ranking-heading">都道府県で見る</h2>
+    <ReportSection headingId="ranking-heading" title="都道府県で見る">
         <p className="report-lede">
-          いまの条件のまま、都道府県ごとに数え直しました。色と一覧は連動しています。
+          いまの条件のまま、都道府県ごとに数え直しました。人数は各都道府県の所得分布を掛けた推計です。色と一覧は連動しています。
         </p>
-      </header>
 
       <div className="segmented" role="group" aria-label="並べ替え">
         <button
@@ -156,7 +154,7 @@ export function RankingPanel({ dataset, conditions, onApply }: Props) {
       </div>
 
       <div className="table-scroll ranking-scroll">
-        <table className="data-table text-first">
+        <table className="data-table text-first ranking-table">
           <thead>
             <tr>
               <th scope="col">順位</th>
@@ -194,6 +192,6 @@ export function RankingPanel({ dataset, conditions, onApply }: Props) {
         順位は「人数」と「母数に占める割合」で別々に並べ替えられます。母数の大きい都道府県ほど人数が多く出るため、
         どちらの見方をするかを選んでください。都道府県を押すと、その地域だけの条件になります。
       </p>
-    </section>
+    </ReportSection>
   );
 }

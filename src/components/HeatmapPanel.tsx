@@ -7,6 +7,7 @@ import {
   type HeatmapAxis,
 } from "../engine/heatmap";
 import { formatEstimatedCount, formatPercentage } from "../engine/format";
+import { ReportSection } from "./ReportSection";
 
 interface Props {
   dataset: Dataset;
@@ -29,13 +30,10 @@ export function HeatmapPanel({ dataset, conditions, onApply }: Props) {
   const scaleMax = metric === "count" ? data.maxMatched : data.maxPercentage;
 
   return (
-    <section className="report" aria-labelledby="heatmap-heading">
-      <header className="report-head">
-        <h2 id="heatmap-heading">組み合わせで見る</h2>
+    <ReportSection headingId="heatmap-heading" title="組み合わせで見る">
         <p className="report-lede">
           2つの条件を同時に動かしたときの人数です。ほかの条件は固定しています。
         </p>
-      </header>
 
       <div className="heatmap-controls">
         <div className="segmented" role="tablist" aria-label="組み合わせ">
@@ -121,6 +119,8 @@ export function HeatmapPanel({ dataset, conditions, onApply }: Props) {
         </table>
       </div>
 
+      <p className="scroll-hint">表は横にスクロールできます。</p>
+
       <p className="heatmap-legend">
         <span>少ない</span>
         <span className="ramp" aria-hidden="true" />
@@ -138,6 +138,6 @@ export function HeatmapPanel({ dataset, conditions, onApply }: Props) {
         {data.anyUnavailable ? "「算出不可」のセルは、欠損や秘匿のため推計できません。" : ""}
         年収と身長は独立と仮定しており、実際の相関は反映していません。
       </p>
-    </section>
+    </ReportSection>
   );
 }

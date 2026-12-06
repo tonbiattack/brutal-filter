@@ -202,7 +202,7 @@ export function ResultCard({
           {conditionParts.map((part, index) => (
             <span className="nowrap" key={part}>
               {part}
-              {index < conditionParts.length - 1 ? "・" : "に"}
+              {index < conditionParts.length - 1 ? "、" : "に"}
             </span>
           ))}
           当てはまる人は{" "}

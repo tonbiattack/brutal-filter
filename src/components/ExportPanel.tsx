@@ -7,6 +7,7 @@ import {
   toJson,
   toMarkdown,
 } from "../engine/export";
+import { ReportSection } from "./ReportSection";
 
 interface Props {
   dataset: Dataset;
@@ -52,14 +53,11 @@ export function ExportPanel({ dataset, estimate, scenarios, shareUrl }: Props) {
   };
 
   return (
-    <section className="report" aria-labelledby="export-heading">
-      <header className="report-head">
-        <h2 id="export-heading">AI 分析用データ</h2>
+    <ReportSection headingId="export-heading" title="AI 分析用データ">
         <p className="report-lede">
           条件・推計・内訳・出典をひとまとめに書き出します。外部 AI への送信は行いません。内容を確認してから、
           利用する AI のチャットに貼り付けてください。
         </p>
-      </header>
 
       <div className="export-actions">
         <button type="button" className="button primary" onClick={copyMarkdown}>
@@ -80,9 +78,9 @@ export function ExportPanel({ dataset, estimate, scenarios, shareUrl }: Props) {
       </p>
 
       <p className="note">
-        書き出した数値は丸める前の計算値を含みます。画面に表示している 100 人単位の値とは、末尾が少し異なることがあります。
+        書き出した数値は推計で、丸める前の計算値を含みます。画面に表示している 100 人単位の値とは、末尾が少し異なることがあります。
         保存した条件セットも一緒に出力されます。
       </p>
-    </section>
+    </ReportSection>
   );
 }
