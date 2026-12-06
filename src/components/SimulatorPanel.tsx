@@ -306,6 +306,21 @@ export function SimulatorPanel({
         </p>
       </div>
 
+      <div className="url-state">
+        <p>
+          <span className="url-state-label">URL</span>
+          相手の条件は変更すると自動でURLに反映されます。自分の条件と出会いの設定は、下のスイッチをオンにしたときだけ含めます。
+        </p>
+        <label className="field field-check">
+          <input
+            type="checkbox"
+            checked={includeSelf}
+            onChange={(event) => onIncludeSelfChange(event.target.checked)}
+          />
+          <span>自分の条件と出会いの設定もURLに含める</span>
+        </label>
+      </div>
+
       <div className="sim-layout">
         <form className="sim-self" aria-labelledby="sim-self-heading">
           <h3 id="sim-self-heading">あなたの条件</h3>
@@ -762,16 +777,10 @@ export function SimulatorPanel({
             {copiedPartner ? "コピーしました" : "相手の条件のURLをコピー"}
           </button>
         </div>
-        <label className="field field-check">
-          <input
-            type="checkbox"
-            checked={includeSelf}
-            onChange={(event) => onIncludeSelfChange(event.target.checked)}
-          />
-          <span>自分の入力とシナリオもURLに含める（オプトイン）</span>
-        </label>
-        <p className="export-warning">
-          オンにすると、性別・年齢・都道府県・年収・身長・婚姻歴・婚活期間・シナリオの入力がURLに入ります。URLはブラウザの履歴やアクセスログに残ることがあるため、共有先に注意してください。
+        <p className="field-note">
+          {includeSelf
+            ? "いまのURLには、自分の条件と出会いの設定も含まれています。URLはブラウザの履歴やアクセスログに残ることがあるため、共有先に注意してください。"
+            : "いまのURLには、相手の条件だけが入っています。自分の条件も含めるには、画面上部の「自分の条件と出会いの設定もURLに含める」をオンにしてください。"}
         </p>
         {includeSelf ? (
           <div className="export-actions">

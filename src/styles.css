@@ -2194,3 +2194,38 @@ table.heatmap tbody th {
     font-size: 1.15rem;
   }
 }
+
+/* URL の反映状態 */
+.url-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+}
+
+.url-state p {
+  max-width: 54em;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+
+.url-state-label {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  color: var(--text-mute);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  vertical-align: 1px;
+}
+
+.url-state .field-check {
+  margin: 0;
+}
