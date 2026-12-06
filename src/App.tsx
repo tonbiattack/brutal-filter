@@ -75,7 +75,7 @@ export function App() {
   const [credibility, setCredibility] = useState<CredibilityInputs>(
     INITIAL_SHARE.credibility.enabled ? INITIAL_SHARE.credibility : DEFAULT_CREDIBILITY,
   );
-  const [includeSelf, setIncludeSelf] = useState(INITIAL_SHARE.self !== null);
+  const [includeSelf, setIncludeSelf] = useState(INITIAL_SHARE.includeSelf);
   const [partner, setPartner] = useState<Conditions>(() => {
     if (INITIAL_SHARE.mode === "simulator") {
       return partnerConditionsFromSearch(
@@ -166,7 +166,7 @@ export function App() {
       setSelf(state.self ?? DEFAULT_SELF);
       setMeetup(state.meetup);
       setCredibility(state.credibility.enabled ? state.credibility : DEFAULT_CREDIBILITY);
-      setIncludeSelf(state.self !== null);
+      setIncludeSelf(state.includeSelf);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);

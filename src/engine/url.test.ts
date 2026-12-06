@@ -153,6 +153,10 @@ describe("モードと自分の入力の共有", () => {
   });
 
   it("自分の入力は us=1 のときだけ復元する", () => {
+    expect(parseShareState("?mode=marriage").includeSelf).toBe(true);
+    expect(parseShareState("?mode=marriage&us=0").includeSelf).toBe(false);
+    expect(parseShareState("?mode=marriage&us=1&usx=female&usa=33").includeSelf).toBe(true);
+    expect(parseShareState("?s=female&a=2-4").includeSelf).toBe(false);
     expect(parseShareState("?mode=marriage").self).toBeNull();
     expect(parseShareState("?mode=marriage&us=1&usx=female&usa=33").self).not.toBeNull();
   });

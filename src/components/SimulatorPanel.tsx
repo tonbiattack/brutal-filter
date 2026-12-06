@@ -178,14 +178,14 @@ export function SimulatorPanel({
     });
   };
 
-  const copySelfUrl = async () => {
+  const copyCurrentUrl = async () => {
     await copy(
       currentUrl(partner, [], {
         mode: "simulator",
         self,
         meetup,
         credibility,
-        includeSelf: true,
+        includeSelf,
       }),
       () => {
         setCopiedShare(true);
@@ -302,14 +302,14 @@ export function SimulatorPanel({
         <p className="report-lede">
           社会人になってから、交際相手・配偶者のいない状態で新しく相手を探す場合を想定した参考画面です。
           性別と年齢だけが必須で、ほかの項目は未指定のままでも使えます。入力内容はこのブラウザの中だけで計算し、
-          共有URLや画像には既定では入れません。
+          共有URLには自分の条件も含まれます（外すこともできます）。共有画像には入れません。
         </p>
       </div>
 
       <div className="url-state">
         <p>
           <span className="url-state-label">URL</span>
-          相手の条件は変更すると自動でURLに反映されます。自分の条件と出会いの設定は、下のスイッチをオンにしたときだけ含めます。
+          相手の条件は変更すると自動でURLに反映されます。自分の条件と出会いの設定もURLに含めます（下のスイッチで外せます）。
         </p>
         <label className="field field-check">
           <input
@@ -317,7 +317,7 @@ export function SimulatorPanel({
             checked={includeSelf}
             onChange={(event) => onIncludeSelfChange(event.target.checked)}
           />
-          <span>自分の条件と出会いの設定もURLに含める</span>
+          <span>自分の条件と出会いの設定もURLに含める（既定でオン）</span>
         </label>
       </div>
 
@@ -773,8 +773,11 @@ export function SimulatorPanel({
       <div className="share-panel">
         <h3 className="report-subhead">この画面を共有する</h3>
         <div className="export-actions">
-          <button type="button" className="primary-button" onClick={() => void copyPartnerUrl()}>
-            {copiedPartner ? "コピーしました" : "相手の条件のURLをコピー"}
+          <button type="button" className="primary-button" onClick={() => void copyCurrentUrl()}>
+            {copiedShare ? "コピーしました" : "この画面のURLをコピー"}
+          </button>
+          <button type="button" className="ghost-button" onClick={() => void copyPartnerUrl()}>
+            {copiedPartner ? "コピーしました" : "相手の条件だけのURLをコピー"}
           </button>
         </div>
         <p className="field-note">
@@ -782,13 +785,6 @@ export function SimulatorPanel({
             ? "いまのURLには、自分の条件と出会いの設定も含まれています。URLはブラウザの履歴やアクセスログに残ることがあるため、共有先に注意してください。"
             : "いまのURLには、相手の条件だけが入っています。自分の条件も含めるには、画面上部の「自分の条件と出会いの設定もURLに含める」をオンにしてください。"}
         </p>
-        {includeSelf ? (
-          <div className="export-actions">
-            <button type="button" className="ghost-button" onClick={() => void copySelfUrl()}>
-              {copiedShare ? "コピーしました" : "自分の入力を含むURLをコピー"}
-            </button>
-          </div>
-        ) : null}
       </div>
 
       <div className="export-panel">

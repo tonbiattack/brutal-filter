@@ -282,6 +282,8 @@ export interface ShareState {
   conditions: Conditions;
   scenarios: Scenario[];
   self: SelfProfile | null;
+  /** シミュレーターで自分の条件をURLに含めるか。既定は true。 */
+  includeSelf: boolean;
   meetup: MeetupInputs;
   credibility: CredibilityInputs;
 }
@@ -291,11 +293,15 @@ export function parseShareState(search: string): ShareState {
   const params = new URLSearchParams(search);
   const analysis = parseAnalysis(params);
   const self = parseSelf(params);
+  const mode = params.get("mode") === "marriage" ? "simulator" : "estimate";
+  const us = params.get("us");
+  const includeSelf = us === "1" ? true : us === "0" ? false : mode === "simulator";
   return {
-    mode: params.get("mode") === "marriage" ? "simulator" : "estimate",
+    mode,
     conditions: parseConditions(search),
     scenarios: parseScenarioList(params),
     self,
+    includeSelf,
     meetup: { ...analysis.meetup, months: self?.months ?? null },
     credibility: analysis.credibility,
   };
@@ -312,12 +318,17 @@ export function currentUrl(
   for (const scenario of scenarios.slice(0, MAX_SCENARIOS)) {
     params.append("sc", serializeConditions(scenario.conditions));
   }
-  if (options.mode === "simulator" && options.includeSelf && options.self) {
-    params.set("us", "1");
-    const selfParams = serializeSelf(options.self);
-    selfParams.forEach((value, key) => params.set(key, value));
-    if (options.meetup && options.credibility) {
-      serializeAnalysis(options.meetup, options.credibility).forEach((value, key) => params.set(key, value));
+  if (options.mode === "simulator") {
+    if (options.includeSelf && options.self) {
+      params.set("us", "1");
+      const selfParams = serializeSelf(options.self);
+      selfParams.forEach((value, key) => params.set(key, value));
+      if (options.meetup && options.credibility) {
+        serializeAnalysis(options.meetup, options.credibility).forEach((value, key) => params.set(key, value));
+      }
+    } else {
+      // 既定は含める。明示的に外したときだけ us=0 を残し、再読込でも外れたままにする。
+      params.set("us", "0");
     }
   }
   return `${origin}${pathname}?${params.toString()}`;
