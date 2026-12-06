@@ -17,6 +17,7 @@ import {
   parseConditions,
   parseScenarioList,
   parseShareState,
+  partnerConditionsFromSearch,
   type Scenario,
 } from "./engine/url";
 import { DEFAULT_SELF, type MeetupInputs, type SelfProfile } from "./engine/simulator";
@@ -77,8 +78,11 @@ export function App() {
   const [includeSelf, setIncludeSelf] = useState(INITIAL_SHARE.self !== null);
   const [partner, setPartner] = useState<Conditions>(() => {
     if (INITIAL_SHARE.mode === "simulator") {
-      const maritals = INITIAL_SHARE.conditions.maritals.filter((marital) => marital !== "married");
-      return { ...INITIAL_SHARE.conditions, maritals: maritals.length > 0 ? maritals : ["any"] };
+      return partnerConditionsFromSearch(
+        INITIAL_SHARE.conditions,
+        new URLSearchParams(window.location.search).has("s"),
+        INITIAL_SHARE.self?.sex ?? DEFAULT_SELF.sex,
+      );
     }
     return {
       ...DEFAULT_CONDITIONS,
@@ -148,8 +152,13 @@ export function App() {
       const state = parseShareState(window.location.search);
       setMode(state.mode);
       if (state.mode === "simulator") {
-        const maritals = state.conditions.maritals.filter((marital) => marital !== "married");
-        setPartner({ ...state.conditions, maritals: maritals.length > 0 ? maritals : ["any"] });
+        setPartner(
+          partnerConditionsFromSearch(
+            state.conditions,
+            new URLSearchParams(window.location.search).has("s"),
+            (state.self ?? DEFAULT_SELF).sex,
+          ),
+        );
       } else {
         setConditions(state.conditions);
         setScenarios(state.scenarios);

@@ -6,6 +6,7 @@ import {
   parseScenarioList,
   parseSelf,
   parseShareState,
+  partnerConditionsFromSearch,
   serializeConditions,
   serializeSelf,
 } from "./url";
@@ -207,5 +208,49 @@ describe("モードと自分の入力の共有", () => {
     expect(state.mode).toBe("estimate");
     expect(state.self).toBeNull();
     expect(state.conditions.sex).toBe("female");
+  });
+});
+
+describe("partnerConditionsFromSearch", () => {
+  it("URLに相手の性別が無ければ自分の逆を既定にする", () => {
+    const partner = partnerConditionsFromSearch(DEFAULT_CONDITIONS, false, "male");
+    expect(partner.sex).toBe("female");
+  });
+
+  it("URLに相手の性別があればそれを尊重する", () => {
+    const male = { ...DEFAULT_CONDITIONS, sex: "male" as const };
+    expect(partnerConditionsFromSearch(male, true, "male").sex).toBe("male");
+  });
+
+  it("相手から有配偶者を取り除く", () => {
+    const partner = partnerConditionsFromSearch(
+      { ...DEFAULT_CONDITIONS, maritals: ["never", "married"] },
+      true,
+      "female",
+    );
+    expect(partner.maritals).toEqual(["never"]);
+  });
+
+  it("有配偶者しか選ばれていなければ総数に戻す", () => {
+    const partner = partnerConditionsFromSearch(
+      { ...DEFAULT_CONDITIONS, maritals: ["married"] },
+      true,
+      "female",
+    );
+    expect(partner.maritals).toEqual(["any"]);
+  });
+});
+
+describe("信頼性分析のパラメーター", () => {
+  it("感度の指定が無ければ100%として復元する", () => {
+    const state = parseShareState("?mode=marriage&us=1&uc=1&uf=3");
+    expect(state.credibility.enabled).toBe(true);
+    expect(state.credibility.falsePositive).toBeCloseTo(0.03, 10);
+    expect(state.credibility.sensitivity).toBe(1);
+  });
+
+  it("明示された感度を優先する", () => {
+    const state = parseShareState("?mode=marriage&us=1&uc=1&uf=3&usen=80");
+    expect(state.credibility.sensitivity).toBeCloseTo(0.8, 10);
   });
 });

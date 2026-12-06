@@ -1,5 +1,5 @@
 import { ageClasses, HEIGHT_OPTIONS, INCOME_MAX_OPTIONS, INCOME_OPTIONS, prefectures } from "./dataset";
-import { type CredibilityInputs } from "./credibility";
+import { DEFAULT_CREDIBILITY, type CredibilityInputs } from "./credibility";
 import {
   DEFAULT_MEETUP,
   MAX_SELF_AGE,
@@ -95,6 +95,21 @@ function parseHeight(raw: string | null): { min: number; max: number } {
   if (max > 0 && min > max) return { min: max, max: min };
   if (max > 0 && min === max) return { min, max: 0 };
   return { min, max };
+}
+
+/**
+ * シミュレーターのURLから相手条件を復元する。
+ * URLに相手の性別（s）が無い場合は、自分の性別の逆を既定にする。
+ * 婚活の相手として有配偶者は選べないため、常に取り除く。
+ */
+export function partnerConditionsFromSearch(
+  conditions: Conditions,
+  hasPartnerSex: boolean,
+  selfSex: Sex,
+): Conditions {
+  const maritals = conditions.maritals.filter((marital) => marital !== "married");
+  const sex = hasPartnerSex ? conditions.sex : selfSex === "male" ? "female" : "male";
+  return { ...conditions, sex, maritals: maritals.length > 0 ? maritals : ["any"] };
 }
 
 export function parseConditions(search: string): Conditions {
@@ -256,7 +271,7 @@ function parseAnalysis(params: URLSearchParams): { meetup: MeetupInputs; credibi
     enabled: params.get("uc") === "1",
     q: percent(params.get("uq")),
     falsePositive: percent(params.get("uf")),
-    sensitivity: percent(params.get("usen")),
+    sensitivity: percent(params.get("usen")) ?? DEFAULT_CREDIBILITY.sensitivity,
   };
 
   return { meetup, credibility };
