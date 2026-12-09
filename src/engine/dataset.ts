@@ -66,7 +66,7 @@ export function isNational(codes: string[]): boolean {
   return codes.length === 1 && codes[0] === NATIONAL_CODE;
 }
 
-/** 画面の一文に使う都道府県の呼び方。 */
+/** 画面の一文に使う都道府県の呼び方。比較の前提を確認できるよう、少人数なら全件列挙する。 */
 export function prefectureListLabel(codes: string[]): string {
   if (isNational(codes)) return "全国";
   if (codes.length === 0) return "都道府県を選択";
@@ -76,6 +76,7 @@ export function prefectureListLabel(codes: string[]): string {
     (r) => r.codes.length === codes.length && r.codes.every((c) => codes.includes(c)),
   );
   if (region) return `${region.label}（${codes.length}都道府県）`;
+  if (codes.length <= 8) return codes.map(prefectureLabel).join("・");
   return `${prefectureLabel(codes[0])}ほか${codes.length - 1}都道府県`;
 }
 

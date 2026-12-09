@@ -1171,6 +1171,97 @@ select:hover {
   color: var(--text-mute);
 }
 
+.compare-table .changed {
+  min-width: 9em;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-mute);
+}
+
+.compare-table .muted {
+  color: var(--text-mute);
+}
+
+#compare {
+  scroll-margin-top: 24px;
+}
+
+.scenario-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.scenario-banner a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 4px;
+}
+
+.scenario-banner a:hover {
+  color: var(--accent);
+}
+
+.compare-chart {
+  margin: 26px 0 0;
+}
+
+.compare-chart figcaption {
+  max-width: 58em;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-mute);
+}
+
+.compare-chart ul {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-chart li {
+  display: grid;
+  grid-template-columns: minmax(6em, 9em) minmax(0, 1fr) minmax(9em, auto);
+  gap: 12px;
+  align-items: center;
+}
+
+.compare-bar-label {
+  font-size: 12px;
+  color: var(--text-mute);
+  overflow-wrap: anywhere;
+}
+
+.compare-bar-track {
+  display: block;
+  height: 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--rule-strong);
+}
+
+.compare-bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.compare-bar-value {
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+
 .icon-button {
   padding: 6px 8px;
   min-height: 32px;

@@ -253,6 +253,13 @@ export function App() {
         </p>
       </section>
 
+      {scenarios.length > 0 ? (
+        <p className="scenario-banner">
+          このURLには比較条件が{scenarios.length}件含まれています。
+          <a href="#compare">比較表を見る</a>
+        </p>
+      ) : null}
+
       <main className="layout">
         <FilterPanel
           conditions={conditions}

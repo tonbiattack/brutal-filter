@@ -49,7 +49,7 @@ For men aged 25–34 and never married, relaxing the income floor from ¥8M to �
 
 - Conditions: gender, age range, multiple prefectures (with region presets and search), multiple marital statuses (never married, married, widowed, divorced, or “no spouse”), income range, optional height range.
 - Results: matching population, base population, share of the base, and one-in-N.
-- Breakdown by condition, a “remove one condition” impact table, and side-by-side comparison of 2–3 saved condition sets.
+- Breakdown by condition, a “remove one condition” impact table, and side-by-side comparison of 2–3 saved condition sets (difference and ratio against the current condition, changed fields, and a log-scale bar chart; URLs containing `sc` show a comparison banner up top).
 - Stepwise relaxation and a reverse solver: one-step candidates, or 1–2 step conditions that reach a target population.
 - Heatmaps for income × height, income × age, and height × age; click a cell to apply it.
 - Prefecture ranking and a schematic map: all 47 prefectures by count or by share of their own base.
