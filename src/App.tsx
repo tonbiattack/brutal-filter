@@ -62,6 +62,8 @@ function initialScenarios(): Scenario[] {
 }
 
 const INITIAL_SHARE = parseShareState(window.location.search);
+/** URL 自体に含まれる比較条件の数。ブラウザ保存分と区別して案内を出す。 */
+const URL_SCENARIO_COUNT = parseScenarioList(new URLSearchParams(window.location.search)).length;
 
 export function App() {
   const [conditions, setConditions] = useState<Conditions>(() =>
@@ -253,9 +255,9 @@ export function App() {
         </p>
       </section>
 
-      {scenarios.length > 0 ? (
+      {URL_SCENARIO_COUNT > 0 ? (
         <p className="scenario-banner">
-          このURLには比較条件が{scenarios.length}件含まれています。
+          このURLには比較条件が{URL_SCENARIO_COUNT}件含まれています。
           <a href="#compare">比較表を見る</a>
         </p>
       ) : null}
