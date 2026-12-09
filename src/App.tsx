@@ -271,6 +271,7 @@ export function App() {
         <ResultCard
           dataset={dataset}
           estimate={estimate}
+          shareUrl={currentUrl(conditions, scenarios)}
           copied={copied}
           onCopyUrl={copyUrl}
           onDownloadPoster={() => downloadPoster(estimate, theme)}

@@ -470,6 +470,7 @@ export function SimulatorPanel({
         <ResultCard
           dataset={dataset}
           estimate={partnerEstimate}
+          shareUrl={currentUrl(partner, [], { mode: "simulator" })}
           copied={copiedPartner}
           onCopyUrl={() => void copyPartnerUrl()}
           onDownloadPoster={() => addScenario(partner)}

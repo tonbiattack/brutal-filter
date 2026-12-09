@@ -522,43 +522,67 @@ select:hover {
   color: var(--text-mute);
 }
 
-.unit-chart-block {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  margin-top: 24px;
+.dot-field-block {
+  margin-top: 26px;
+  max-width: 460px;
 }
 
-.unit-chart {
+.dot-field {
   display: grid;
-  grid-template-columns: repeat(10, 12px);
+  grid-template-columns: repeat(50, minmax(0, 1fr));
   gap: 3px;
 }
 
-.unit-chart span {
+.dot-field span {
   display: block;
-  width: 12px;
-  height: 12px;
+  aspect-ratio: 1;
+  border-radius: 50%;
   background: var(--rule-soft);
 }
 
-.unit-chart span.is-on {
+.dot-field span.is-on {
   background: var(--accent);
 }
 
-.unit-caption {
-  padding-bottom: 1px;
+.dot-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 10px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-soft);
-  white-space: nowrap;
 }
 
-.unit-caption span {
-  display: block;
+.dot-caption span {
   font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--text-mute);
+}
+
+.source-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-mute);
+}
+
+.source-badge-label {
+  letter-spacing: 0.08em;
+  color: var(--text-soft);
+}
+
+.source-badge a {
+  color: var(--text-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .note {
@@ -2390,4 +2414,10 @@ table.heatmap tbody th {
 .method-disclosure:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
+}
+
+@media (max-width: 560px) {
+  .dot-field {
+    grid-template-columns: repeat(40, minmax(0, 1fr));
+  }
 }

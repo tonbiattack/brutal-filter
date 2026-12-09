@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   heightRangeLabel,
   incomeRangeLabel,
@@ -12,25 +13,19 @@ import {
   formatOneInN,
   formatPercentage,
 } from "../engine/format";
+import { estimateConditionText, estimateSubject, shareSentence } from "../engine/summary";
 import type { Dataset, Estimate, Marital } from "../engine/types";
 
 interface Props {
   dataset: Dataset;
   estimate: Estimate;
+  shareUrl: string;
   onCopyUrl: () => void;
   onDownloadPoster: () => void;
   copied: boolean;
   /** 主ボタンの文言。婚活シミュレーターでは「比較に追加」として使う。 */
   primaryLabel?: string;
 }
-
-const MARITAL_WORD: Record<Marital, string> = {
-  any: "",
-  never: "未婚",
-  married: "既婚",
-  widowed: "死別",
-  divorced: "離別",
-};
 
 const MARITAL_DETAIL: Record<Marital, string> = {
   any: "こだわらない",
@@ -58,27 +53,19 @@ function Unavailable({ reason }: { reason: string | null }) {
 export function ResultCard({
   dataset,
   estimate,
+  shareUrl,
   onCopyUrl,
   onDownloadPoster,
   copied,
   primaryLabel = "画像を保存",
 }: Props) {
+  const [sentenceCopied, setSentenceCopied] = useState(false);
   const { conditions } = estimate;
   const sexWord = conditions.sex === "male" ? "男性" : "女性";
-  const maritalWord = conditions.maritals.includes("any")
-    ? ""
-    : conditions.maritals.map((marital) => MARITAL_WORD[marital]).join("・");
-  const subject =
-    `${estimate.prefectureLabel}の${estimate.ageRangeLabel}` +
-    (maritalWord ? `・${maritalWord}` : "") +
-    `の${sexWord}`;
-  const conditionParts: string[] = [];
-  if (conditions.incomeMin > 0 || conditions.incomeMax > 0) {
-    conditionParts.push(`年収${incomeRangeLabel(conditions.incomeMin, conditions.incomeMax)}`);
-  }
-  if (estimate.heightApplied) {
-    conditionParts.push(`身長${heightRangeLabel(conditions.heightMin ?? 0, conditions.heightMax ?? 0)}`);
-  }
+  const subject = estimateSubject(estimate);
+  const conditionText = estimateConditionText(estimate);
+  const conditionParts = conditionText ? conditionText.split("、") : [];
+  const sentence = shareSentence(estimate);
   const baseIncomplete = estimate.baseUnavailable;
   const incomeIncomplete = estimate.incomeUnavailable;
   const heightIncomplete = estimate.heightUnavailable;
@@ -91,6 +78,32 @@ export function ResultCard({
   const displayedMatched = rounded(estimate.matched);
   const displayedPercentage = estimate.base > 0 ? (displayedMatched / estimate.base) * 100 : 0;
   const displayedOneInN = displayedMatched > 0 ? estimate.base / displayedMatched : null;
+  const dots = Math.round(displayedPercentage * 10);
+
+  const copySentence = () => {
+    if (!sentence) return;
+    const done = () => {
+      setSentenceCopied(true);
+      window.setTimeout(() => setSentenceCopied(false), 2000);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(sentence).then(done, () => {
+        window.prompt("この一文をコピーしてください", sentence);
+      });
+    } else {
+      window.prompt("この一文をコピーしてください", sentence);
+    }
+  };
+
+  const shareOnX = () => {
+    if (!sentence) return;
+    const text = `${sentence}\n#BrutalFilter`;
+    window.open(
+      `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
 
   if (estimate.unavailableReason) {
     return (
@@ -283,23 +296,20 @@ export function ResultCard({
         )}
       </dl>
 
-      {!incomeIncomplete && displayedPercentage >= 1 && (
-        <div className="unit-chart-block">
+      {!incomplete && (
+        <div className="dot-field-block">
           <div
-            className="unit-chart"
+            className="dot-field"
             role="img"
-            aria-label={`100人あたり約${Math.round(displayedPercentage)}人`}
+            aria-label={`1,000人あたり約${dots}人`}
           >
-            {Array.from({ length: 100 }, (_, index) => (
-              <span
-                key={index}
-                className={index < Math.round(displayedPercentage) ? "is-on" : ""}
-              />
+            {Array.from({ length: 1000 }, (_, index) => (
+              <span key={index} className={index < dots ? "is-on" : ""} />
             ))}
           </div>
-          <p className="unit-caption">
-            100人中 約{Math.round(displayedPercentage)}人
-            <span>1マス＝1人</span>
+          <p className="dot-caption">
+            1,000人中 約{dots}人
+            <span>1点＝1人</span>
           </p>
         </div>
       )}
@@ -326,6 +336,15 @@ export function ResultCard({
         </div>
       )}
 
+      {!incomplete && (
+        <p className="source-badge">
+          <span className="source-badge-label">出典</span>
+          国勢調査 2020 ／ 就業構造基本調査 2022
+          {estimate.heightApplied ? " ／ 国民健康・栄養調査 2024" : ""}
+          <a href="#method-heading">推計の方法</a>
+        </p>
+      )}
+
       <div className="actions">
         <button
           type="button"
@@ -338,6 +357,24 @@ export function ResultCard({
         </button>
         <button type="button" className="button" onClick={onCopyUrl}>
           {copied ? "コピーしました" : "URLをコピー"}
+        </button>
+        <button
+          type="button"
+          className="button"
+          onClick={copySentence}
+          disabled={!sentence}
+          title={sentence ? undefined : "一部の条件が算出できないため操作できません"}
+        >
+          {sentenceCopied ? "コピーしました" : "一文をコピー"}
+        </button>
+        <button
+          type="button"
+          className="button"
+          onClick={shareOnX}
+          disabled={!sentence}
+          title={sentence ? undefined : "一部の条件が算出できないため操作できません"}
+        >
+          Xで共有
         </button>
       </div>
 

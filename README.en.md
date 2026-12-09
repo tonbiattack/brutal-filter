@@ -48,14 +48,14 @@ For men aged 25–34 and never married, relaxing the income floor from ¥8M to �
 - **Dating simulator**: enter your own age, income, height, marital history and search period alongside the partner conditions, and read your statistical position against the same public data
 
 - Conditions: gender, age range, multiple prefectures (with region presets and search), multiple marital statuses (never married, married, widowed, divorced, or “no spouse”), income range, optional height range.
-- Results: matching population, base population, share of the base, and one-in-N.
+- Results: matching population, base population, share of the base, one-in-N, and a 1,000-dot field (one dot = one person).
 - Breakdown by condition, a “remove one condition” impact table, and side-by-side comparison of 2–3 saved condition sets (difference and ratio against the current condition, changed fields, and a log-scale bar chart; URLs containing `sc` show a comparison banner up top).
 - Stepwise relaxation and a reverse solver: one-step candidates, or 1–2 step conditions that reach a target population.
 - Heatmaps for income × height, income × age, and height × age; click a cell to apply it.
 - Prefecture ranking and a schematic map: all 47 prefectures by count or by share of their own base.
 - “Export data for AI analysis”: conditions, estimate, breakdown, sensitivity, sources, and caveats as Markdown or JSON (clipboard or file).
 - Sensitivity analysis for income floor and age range.
-- URL sharing, PNG export, dark/light theme, Japanese UI, mobile layout.
+- URL sharing, a one-line result copy, an X share intent, PNG export, an OGP card, dark/light theme, Japanese UI, mobile layout.
 
 ## Dating simulator
 
