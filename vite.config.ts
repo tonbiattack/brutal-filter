@@ -8,6 +8,12 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    rollupOptions: {
+      input: {
+        main: "index.html",
+        play: "play/index.html",
+      },
+    },
   },
   server: {
     // Windows でエディタが作る一時ディレクトリを監視すると EBUSY で落ちるため除外する

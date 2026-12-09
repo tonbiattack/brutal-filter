@@ -71,6 +71,16 @@ The "婚活シミュレーター" tab keeps the partner conditions separate from
 - **Reference statistics**: spousal age gaps and singles' dating status are shown as "算出不可" with their sources, because the necessary cross-tabulations are not published.
 - **Privacy and URLs**: your attributes are included in the URL by default so a reload restores the same state; switch it off with `us=0` if you do not want to share them. That URL can persist in browser history or access logs, so share it carefully. The Markdown/JSON export includes them, so review it before sharing. Nothing is sent automatically. `mode=marriage` opens this tab, and the partner conditions reuse `s/a/p/m/i/h`; if `s` is omitted in a simulator URL, the partner defaults to the opposite of your own sex.
 
+## Entertainment page `/play/` (odds of meeting)
+
+A separate entrance at `/play/` computes the odds of meeting someone who meets your conditions, from assumptions you control. It is kept apart so its made-up numbers never sit next to the measured ones.
+
+- Denominator only: the same population estimate as the main app. Numerator: your assumptions — new acquaintances per year, share who stay in touch, share who date, and the period.
+- Probability is `1 − exp(−λT)` with `λ = acquaintances × contact rate × date rate × qualified share`, i.e. meetings are assumed independent. It is not measured.
+- A half and 1.5× version of the assumptions is shown as a range, never a single point estimate.
+- "Your position" counts, within the same sex and age band, the share of people at or above your income (published distribution) and height (normal approximation), and multiplies them assuming independence. It is not an attractiveness measurement.
+- The page is `noindex`.
+
 ## How the estimate works
 
 | Kind | Meaning | Example |
