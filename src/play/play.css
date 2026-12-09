@@ -450,3 +450,192 @@
     gap: 4px;
   }
 }
+
+/* 出会いの分布と1回の人生（#26） */
+.play-result-mini {
+  margin-top: 6px;
+  font-size: 13px;
+  color: rgba(236, 231, 219, 0.62);
+}
+.play-explore {
+  border-top: 1px solid rgba(236, 231, 219, 0.16);
+  padding: 22px 0 6px;
+}
+.play-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid rgba(236, 231, 219, 0.16);
+  margin-bottom: 18px;
+}
+.play-tabs button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: rgba(236, 231, 219, 0.6);
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 14px 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.play-tabs button.is-active {
+  color: #ece7db;
+  border-bottom-color: #c0392b;
+}
+.play-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.play-panel-head p {
+  margin: 0;
+}
+.play-reroll {
+  appearance: none;
+  background: none;
+  border: 1px solid rgba(236, 231, 219, 0.28);
+  color: #ece7db;
+  font: inherit;
+  font-size: 13px;
+  padding: 10px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.play-reroll:hover {
+  border-color: #ece7db;
+}
+.play-hist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+.play-hist li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 138px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.hist-label {
+  color: rgba(236, 231, 219, 0.7);
+}
+.hist-track {
+  height: 12px;
+  background: rgba(236, 231, 219, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.hist-bar {
+  display: block;
+  height: 100%;
+  background: #c0392b;
+}
+.play-hist li.is-miss .hist-bar {
+  background: #6b7076;
+}
+.play-hist li.is-miss .hist-label,
+.play-hist li.is-miss .hist-value {
+  color: rgba(236, 231, 219, 0.55);
+}
+.hist-value em {
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(236, 231, 219, 0.5);
+  margin-left: 6px;
+}
+.life-verdict {
+  margin: 4px 0 14px;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  font-size: clamp(20px, 2.4vw, 26px);
+}
+.life-verdict.is-miss {
+  color: #e0836f;
+}
+.life-timeline {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.life-timeline li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 170px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: rgba(236, 231, 219, 0.7);
+}
+.life-year {
+  font-variant-numeric: tabular-nums;
+  color: rgba(236, 231, 219, 0.5);
+}
+.life-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.life-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(236, 231, 219, 0.22);
+}
+.life-dots i.is-hit {
+  background: #c0392b;
+}
+.life-count {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  padding-right: 6px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.life-count strong {
+  font-weight: 600;
+}
+.life-count em {
+  font-style: normal;
+  font-size: 10px;
+  color: rgba(236, 231, 219, 0.5);
+}
+@media (max-width: 560px) {
+  .play-hist li {
+    grid-template-columns: 64px minmax(0, 1fr) 54px;
+    gap: 8px;
+  }
+  .hist-value {
+    text-align: right;
+    padding-right: 2px;
+  }
+  .hist-value em {
+    display: none;
+  }
+  .life-timeline li {
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-areas:
+      "year count"
+      ". dots";
+    row-gap: 4px;
+  }
+  .life-year {
+    grid-area: year;
+  }
+  .life-dots {
+    grid-area: dots;
+  }
+  .life-count {
+    grid-area: count;
+    font-size: 11px;
+  }
+}
+
+
+

@@ -7,7 +7,11 @@ import type { Conditions, Sex } from "../engine/types";
 import {
   formatPercentile,
   formatProbability,
-  playProbability,
+  formatYears,
+  histogram,
+  matchModel,
+  runOneLife,
+  simulateLives,
   specPosition,
   type Assumptions,
 } from "./model";
@@ -15,9 +19,8 @@ import "./play.css";
 
 const DEFAULT_ASSUMPTIONS: Assumptions = {
   meetPerYear: 30,
-  contactRate: 0.3,
-  dateRate: 0.1,
-  years: 3,
+  acceptRate: 0.2,
+  years: 5,
 };
 
 const num = (value: number) => value.toLocaleString("ja-JP");
@@ -67,11 +70,26 @@ export function PlayApp() {
   const [selfAge, setSelfAge] = useState(2);
   const [selfIncome, setSelfIncome] = useState(500);
   const [selfHeight, setSelfHeight] = useState(160);
+  const [view, setView] = useState<"distribution" | "life">("distribution");
+  const [seed, setSeed] = useState(20261209);
+  const [lifeSeed, setLifeSeed] = useState(20261210);
 
   const estimate = useMemo(() => computeEstimate(dataset, partner), [partner]);
-  const result = useMemo(
-    () => playProbability(estimate, assumptions),
-    [estimate, assumptions],
+  const model = useMemo(() => matchModel(estimate, assumptions), [estimate, assumptions]);
+  const simulation = useMemo(
+    () =>
+      model
+        ? simulateLives(model, assumptions, { trials: 10000, seed })
+        : null,
+    [model, assumptions, seed],
+  );
+  const bins = useMemo(
+    () => (simulation ? histogram(simulation, assumptions.years) : []),
+    [simulation, assumptions.years],
+  );
+  const life = useMemo(
+    () => (model ? runOneLife(model, assumptions, lifeSeed) : null),
+    [model, assumptions, lifeSeed],
   );
   const position = useMemo(
     () =>
@@ -232,28 +250,19 @@ export function PlayApp() {
               onChange={(meetPerYear) => patchAssumptions({ meetPerYear })}
             />
             <Slider
-              label="連絡が続く割合"
-              value={Math.round(assumptions.contactRate * 100)}
+              label="相互に交際に至る割合"
+              value={Math.round(assumptions.acceptRate * 100)}
               min={1}
-              max={100}
+              max={50}
               step={1}
-              display={`${Math.round(assumptions.contactRate * 100)}%`}
-              onChange={(value) => patchAssumptions({ contactRate: value / 100 })}
-            />
-            <Slider
-              label="交際に至る割合"
-              value={Math.round(assumptions.dateRate * 100)}
-              min={1}
-              max={80}
-              step={1}
-              display={`${Math.round(assumptions.dateRate * 100)}%`}
-              onChange={(value) => patchAssumptions({ dateRate: value / 100 })}
+              display={`${Math.round(assumptions.acceptRate * 100)}%`}
+              onChange={(value) => patchAssumptions({ acceptRate: value / 100 })}
             />
             <Slider
               label="試算する期間"
               value={assumptions.years}
               min={1}
-              max={5}
+              max={10}
               step={1}
               display={`${assumptions.years}年`}
               onChange={(years) => patchAssumptions({ years })}
@@ -262,27 +271,34 @@ export function PlayApp() {
         </div>
 
         <section className="play-result" aria-live="polite">
-          {result ? (
+          {model ? (
             <>
               <p className="play-result-label">
-                {assumptions.years}年で、条件に合う相手と出会える確率
+                {assumptions.years}年以内に、交際が成立する確率
               </p>
               <p className="play-result-number">
-                {formatProbability(result.probability)}
+                {formatProbability(model.withinWindow)}
               </p>
               <p className="play-result-range">
-                仮定を弱めると {formatProbability(result.low)}、強めると{" "}
-                {formatProbability(result.high)}
+                中央値 {formatYears(model.medianYears)}・期待 {formatYears(model.expectedYears)}
+                　／　{assumptions.years}年で未成立 {formatProbability(model.unmatched)}
+              </p>
+              <p className="play-result-mini">
+                1年 {formatProbability(model.within[1])}・3年{" "}
+                {formatProbability(model.within[3])}・5年{" "}
+                {formatProbability(model.within[5])}
               </p>
               <p className="play-result-math">
-                年に{num(assumptions.meetPerYear)}人と知り合い、
-                {Math.round(assumptions.contactRate * 100)}%と連絡が続き、
-                {Math.round(assumptions.dateRate * 100)}%と交際に至ると仮定。
-                条件に合う人は出会いの母集団の{(result.share * 100).toFixed(1)}%。
-                出会いは独立に起きると仮定して 1−exp(−λ×{assumptions.years}) で計算。
+                年に{num(assumptions.meetPerYear)}人と知り合い、そのうち
+                {Math.round(assumptions.acceptRate * 100)}%と相互に交際に至ると仮定。
+                条件に合う人は出会いの母集団の{(model.share * 100).toFixed(1)}%。
+                1回の出会いの成立確率 p = {(model.p * 100).toFixed(2)}%、
+                {assumptions.years}年以内の確率 = 1−(1−p)^({num(assumptions.meetPerYear)}×
+                {assumptions.years})。
               </p>
               <p className="play-result-disclaimer">
                 これは実際の個人予測ではありません。下の仮定から計算した遊びの数字です。
+                分布では、成立しなかった回も同じ図に並べています。
               </p>
             </>
           ) : (
@@ -298,7 +314,7 @@ export function PlayApp() {
             </li>
             <li>
               <span className="tag tag-assumption">あなたの仮定</span>
-              知り合う人数・連絡が続く割合・交際に至る割合・期間。既定値は説明のための例で、実測に基づく値ではありません。
+              知り合う人数・相互に交際に至る割合・期間。既定値は説明のための例で、実測に基づく値ではありません。
             </li>
             <li>
               <span className="tag tag-na">算出不可</span>
@@ -306,6 +322,117 @@ export function PlayApp() {
             </li>
           </ul>
         </section>
+
+        {model && simulation && life ? (
+          <section className="play-explore">
+            <div className="play-tabs" role="tablist" aria-label="結果の見方">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "distribution"}
+                className={view === "distribution" ? "is-active" : ""}
+                onClick={() => setView("distribution")}
+              >
+                1万回の分布
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "life"}
+                className={view === "life" ? "is-active" : ""}
+                onClick={() => setView("life")}
+              >
+                1回の人生
+              </button>
+            </div>
+
+            {view === "distribution" ? (
+              <div className="play-panel">
+                <div className="play-panel-head">
+                  <p className="play-muted">
+                    10,000回の人生を引いた結果（シード {seed}）
+                  </p>
+                  <button
+                    type="button"
+                    className="play-reroll"
+                    onClick={() => setSeed(Math.floor(Math.random() * 1_000_000_000))}
+                  >
+                    引き直す
+                  </button>
+                </div>
+                <ul className="play-hist">
+                  {bins.map((bin) => {
+                    const share = bin.count / simulation.trials;
+                    return (
+                      <li key={bin.label} className={bin.label === "未成立" ? "is-miss" : ""}>
+                        <span className="hist-label">{bin.label}</span>
+                        <span className="hist-track">
+                          <span
+                            className="hist-bar"
+                            style={{ width: `${Math.max(share * 100, share > 0 ? 0.6 : 0)}%` }}
+                          />
+                        </span>
+                        <span className="hist-value">
+                          {formatProbability(share)}
+                          <em>（{num(bin.count)}回）</em>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="play-muted">
+                  成立しなかった回も「未成立」として同じ図に並べています。成功した回だけで平均すると過大になるためです。
+                </p>
+              </div>
+            ) : (
+              <div className="play-panel">
+                <div className="play-panel-head">
+                  <p className="play-muted">1回分の人生（シード {lifeSeed}）</p>
+                  <button
+                    type="button"
+                    className="play-reroll"
+                    onClick={() => setLifeSeed(Math.floor(Math.random() * 1_000_000_000))}
+                  >
+                    別の人生を引く
+                  </button>
+                </div>
+                {life.matchedYear !== null ? (
+                  <p className="life-verdict">
+                    交際成立: {formatYears(life.matchedYear)}（
+                    {Math.ceil(life.matchedYear)}年目の途中）
+                  </p>
+                ) : (
+                  <p className="life-verdict is-miss">
+                    {assumptions.years}年間で成立なし。これも起こりうる結果です。
+                  </p>
+                )}
+                <ol className="life-timeline">
+                  {life.timeline.map((row) => (
+                    <li key={row.year}>
+                      <span className="life-year">{row.year}年目</span>
+                      <span className="life-dots" aria-hidden="true">
+                        {Array.from({ length: Math.min(row.meetings, 40) }, (_, index) => (
+                          <i
+                            key={index}
+                            className={index < Math.min(row.hits, 40) ? "is-hit" : ""}
+                          />
+                        ))}
+                      </span>
+                      <span className="life-count">
+                        <strong>{row.hits}人</strong>成立
+                        <em>出会い {row.meetings}人</em>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="play-muted">
+                  点1つが1人の出会い（最大40人まで表示）。色が付いた点が交際成立です。
+                  1回の結果は偶然で大きく振れるので、分布と合わせて見てください。
+                </p>
+              </div>
+            )}
+          </section>
+        ) : null}
 
         <details className="play-definitions">
           <summary>この画面の定義と計算式</summary>
@@ -325,22 +452,23 @@ export function PlayApp() {
             <div>
               <dt>相互選択</dt>
               <dd>
-                条件に合う相手と、相手からも選ばれること。この画面では「連絡が続く割合」と「交際に至る割合」の積で表す。相手の選好は統計で公表されていないため、仮定の数字であり、実証的な相互適合分析ではない。
+                条件に合う相手と、相手からも交際を望まれること。この画面では「相互に交際に至る割合」1つにまとめて仮定する。連絡の継続と交際の承諾を別々の率にして掛けると二重計上になるため、分けていない。相手の選好は統計で公表されていないため、仮定の数字であり、実証的な相互適合分析ではない。
               </dd>
             </div>
             <div>
               <dt>交際</dt>
-              <dd>連絡が続き、交際に至った状態。この画面では「出会って交際に至る」までを数え、結婚は扱わない。</dd>
+              <dd>相互に交際を望み、成立した状態。この画面では「出会って交際に至る」までを数え、結婚は扱わない。</dd>
             </div>
             <div>
               <dt>期間</dt>
-              <dd>何年分を試算するか。年ごとの出会いは独立に起きると仮定し、同じ相手と複数回出会う場合は数えない。</dd>
+              <dd>何年分を試算するか。年ごとの出会いは独立に起きると仮定し、同じ相手と複数回出会う場合は数えない。年の中では一様に起こるとみなし、成立までの月数も表示する。</dd>
             </div>
             <div>
               <dt>計算式</dt>
               <dd>
-                年間の期待成立数 λ = 知り合う人数 × 連絡率 × 交際率 × 条件適合割合。期間内の確率は
-                1−exp(−λT)。出会いが珍しく独立に起きるという仮定の上での近似で、実測値ではない。
+                1回の出会いの成立確率 p = 条件適合割合 × 相互選択の割合。1年の出会い n 人なら、T年以内に成立する確率は
+                1−(1−p)^(nT)。期待年数は 1/(np)、中央値は log(0.5)/log(1−p)/n。
+                分布と1回の人生は、この p で毎回の出会いを独立に抽選するシミュレーションで、乱数シードを固定すれば再現できる。
               </dd>
             </div>
           </dl>
@@ -436,3 +564,5 @@ export function PlayApp() {
     </div>
   );
 }
+
+

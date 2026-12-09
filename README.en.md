@@ -141,3 +141,4 @@ Stack: React + TypeScript + Vite, static JSON, client-side computation, GitHub P
 ## License
 
 [MIT](LICENSE). The statistics themselves are subject to the terms of each official survey.
+
