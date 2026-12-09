@@ -220,6 +220,7 @@ export function PlayApp() {
 
           <section className="play-card">
             <h2>出会いの仮定</h2>
+            <p className="play-muted">既定値は説明のための例で、実測に基づく値ではありません。</p>
 
             <Slider
               label="1年に新しく知り合う人数"
@@ -280,13 +281,70 @@ export function PlayApp() {
                 条件に合う人は出会いの母集団の{(result.share * 100).toFixed(1)}%。
                 出会いは独立に起きると仮定して 1−exp(−λ×{assumptions.years}) で計算。
               </p>
+              <p className="play-result-disclaimer">
+                これは実際の個人予測ではありません。下の仮定から計算した遊びの数字です。
+              </p>
             </>
           ) : (
             <p className="play-empty">
               この条件では分母を推計できません。条件をゆるめてください。
             </p>
           )}
+
+          <ul className="play-legend" aria-label="数字の種類">
+            <li>
+              <span className="tag tag-estimate">統計推計</span>
+              条件に合う人の数。国勢調査と就業構造基本調査から推計した値で、実測の全数ではありません。
+            </li>
+            <li>
+              <span className="tag tag-assumption">あなたの仮定</span>
+              知り合う人数・連絡が続く割合・交際に至る割合・期間。既定値は説明のための例で、実測に基づく値ではありません。
+            </li>
+            <li>
+              <span className="tag tag-na">算出不可</span>
+              表が公表されていない条件では推計しません。0 として扱いません。
+            </li>
+          </ul>
         </section>
+
+        <details className="play-definitions">
+          <summary>この画面の定義と計算式</summary>
+          <dl>
+            <div>
+              <dt>出会い</dt>
+              <dd>
+                1年に新しく知り合う人数。相手が条件に合うかどうかは問わない。知り合った相手のうち、条件に合う人の割合は「条件適合」で別に扱う。
+              </dd>
+            </div>
+            <div>
+              <dt>条件適合</dt>
+              <dd>
+                出会った相手が希望条件（性別・年齢・都道府県・年収）に当てはまる割合。分母は同じ性別・年齢・地域の人口全体で、公的統計から推計する。
+              </dd>
+            </div>
+            <div>
+              <dt>相互選択</dt>
+              <dd>
+                条件に合う相手と、相手からも選ばれること。この画面では「連絡が続く割合」と「交際に至る割合」の積で表す。相手の選好は統計で公表されていないため、仮定の数字であり、実証的な相互適合分析ではない。
+              </dd>
+            </div>
+            <div>
+              <dt>交際</dt>
+              <dd>連絡が続き、交際に至った状態。この画面では「出会って交際に至る」までを数え、結婚は扱わない。</dd>
+            </div>
+            <div>
+              <dt>期間</dt>
+              <dd>何年分を試算するか。年ごとの出会いは独立に起きると仮定し、同じ相手と複数回出会う場合は数えない。</dd>
+            </div>
+            <div>
+              <dt>計算式</dt>
+              <dd>
+                年間の期待成立数 λ = 知り合う人数 × 連絡率 × 交際率 × 条件適合割合。期間内の確率は
+                1−exp(−λT)。出会いが珍しく独立に起きるという仮定の上での近似で、実測値ではない。
+              </dd>
+            </div>
+          </dl>
+        </details>
 
         <section className="play-card play-spec">
           <h2>あなたのスペックの位置（参考）</h2>
