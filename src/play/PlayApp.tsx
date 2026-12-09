@@ -15,6 +15,7 @@ import {
   specPosition,
   type Assumptions,
 } from "./model";
+import { relaxOptions, SCENARIOS } from "./relax";
 import "./play.css";
 
 const DEFAULT_ASSUMPTIONS: Assumptions = {
@@ -82,6 +83,15 @@ export function PlayApp() {
         ? simulateLives(model, assumptions, { trials: 10000, seed })
         : null,
     [model, assumptions, seed],
+  );
+  const relaxed = useMemo(
+    () =>
+      relaxOptions(partner).map((option) => {
+        const next = computeEstimate(dataset, option.conditions);
+        const nextModel = matchModel(next, assumptions);
+        return { ...option, probability: nextModel ? nextModel.withinWindow : null };
+      }),
+    [partner, assumptions],
   );
   const bins = useMemo(
     () => (simulation ? histogram(simulation, assumptions.years) : []),
@@ -240,6 +250,34 @@ export function PlayApp() {
             <h2>出会いの仮定</h2>
             <p className="play-muted">既定値は説明のための例で、実測に基づく値ではありません。</p>
 
+            <div className="play-scenarios">
+              <span className="play-label">出会い方のシナリオ（仮定のセット）</span>
+              <div className="play-chips">
+                {SCENARIOS.map((scenario) => {
+                  const active =
+                    assumptions.meetPerYear === scenario.meetPerYear &&
+                    Math.abs(assumptions.acceptRate - scenario.acceptRate) < 1e-9;
+                  return (
+                    <button
+                      key={scenario.id}
+                      type="button"
+                      className={active ? "is-active" : ""}
+                      title={scenario.note}
+                      onClick={() =>
+                        patchAssumptions({
+                          meetPerYear: scenario.meetPerYear,
+                          acceptRate: scenario.acceptRate,
+                        })
+                      }
+                    >
+                      {scenario.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="play-muted">数字は実測ではなく、比較のための仮定です。選ぶと上の2つが置き換わります。</p>
+            </div>
+
             <Slider
               label="1年に新しく知り合う人数"
               value={assumptions.meetPerYear}
@@ -322,6 +360,52 @@ export function PlayApp() {
             </li>
           </ul>
         </section>
+
+        {model ? (
+          <section className="play-relax">
+            <h2>条件を1つゆるめると</h2>
+            <p className="play-muted">
+              出会いの仮定はそのままに、条件だけを1段階ゆるめた場合の
+              {assumptions.years}年以内の確率。
+            </p>
+            <ul className="relax-list">
+              <li className="is-base">
+                <span>現在の条件</span>
+                <strong>{formatProbability(model.withinWindow)}</strong>
+              </li>
+              {relaxed.map((option) => {
+                const delta =
+                  option.probability === null
+                    ? null
+                    : (option.probability - model.withinWindow) * 100;
+                return (
+                  <li key={option.id}>
+                    <button type="button" onClick={() => setPartner(option.conditions)}>
+                      <span className="relax-label">
+                        {option.label}
+                        <em>{option.detail}</em>
+                      </span>
+                      <strong>
+                        {option.probability === null
+                          ? "算出不可"
+                          : formatProbability(option.probability)}
+                      </strong>
+                      {delta !== null && Math.abs(delta) >= 0.05 ? (
+                        <em className="relax-delta">
+                          {delta > 0 ? "+" : ""}
+                          {delta.toFixed(1)}pt
+                        </em>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="play-muted">
+              押すとその条件を採用します。条件を広げると分母の人口も広がるため、確率が下がることもあります。動かしてもほぼ変わらない条件は、結果をあまり左右していません。
+            </p>
+          </section>
+        ) : null}
 
         {model && simulation && life ? (
           <section className="play-explore">
@@ -564,5 +648,8 @@ export function PlayApp() {
     </div>
   );
 }
+
+
+
 
 

@@ -639,3 +639,93 @@
 
 
 
+
+/* シナリオと条件の緩和（#27） */
+.play-scenarios {
+  margin: 14px 0 2px;
+}
+.play-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+.play-chips button {
+  appearance: none;
+  background: none;
+  border: 1px solid rgba(236, 231, 219, 0.24);
+  color: rgba(236, 231, 219, 0.8);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.play-chips button.is-active {
+  border-color: #c0392b;
+  color: #ece7db;
+}
+.play-relax {
+  border-top: 1px solid rgba(236, 231, 219, 0.16);
+  padding: 20px 0 10px;
+}
+.play-relax h2 {
+  margin: 0 0 4px;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+.relax-list {
+  list-style: none;
+  margin: 10px 0 6px;
+  padding: 0;
+  border-top: 1px solid rgba(236, 231, 219, 0.14);
+}
+.relax-list li {
+  border-bottom: 1px solid rgba(236, 231, 219, 0.14);
+}
+.relax-list li.is-base {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  font-size: 14px;
+  color: rgba(236, 231, 219, 0.7);
+}
+.relax-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  appearance: none;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 12px 2px;
+  min-height: 44px;
+  cursor: pointer;
+  text-align: left;
+}
+.relax-list button:hover .relax-label {
+  color: #e0836f;
+}
+.relax-list strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.relax-label em {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(236, 231, 219, 0.48);
+}
+.relax-delta {
+  font-style: normal;
+  font-size: 11px;
+  color: #86b886;
+  white-space: nowrap;
+}
