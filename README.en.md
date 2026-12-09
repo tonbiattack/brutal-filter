@@ -75,11 +75,15 @@ The "婚活シミュレーター" tab keeps the partner conditions separate from
 
 A separate entrance at `/play/` computes the odds of meeting someone who meets your conditions, from assumptions you control. It is kept apart so its made-up numbers never sit next to the measured ones.
 
-- Denominator only: the same population estimate as the main app. Numerator: your assumptions — new acquaintances per year, share who stay in touch, share who date, and the period.
-- Probability is `1 − exp(−λT)` with `λ = acquaintances × contact rate × date rate × qualified share`, i.e. meetings are assumed independent. It is not measured.
-- A half and 1.5× version of the assumptions is shown as a range, never a single point estimate.
+- Denominator only: the same population estimate as the main app. Numerator: your assumptions — new acquaintances per year, the share who both accept dating, and the period.
+- Probability is `1 − (1 − p)^(nT)` with `p = qualified share × mutual acceptance share`; meetings are assumed independent and equally likely every year. It is not measured.
+- Meeting scenarios (natural, app, agency) are assumption sets that swap acquaintances per year and mutual acceptance. They are not measurements.
+- The 10,000-life distribution and the one-life draw both sample each meeting independently from the same `p`. Failures stay in the distribution, and a fixed seed reproduces the run.
+- "Relax one condition" moves income, height, age or region one step with the assumptions fixed; pressing a row adopts it. Widening a condition also widens the denominator, so the odds can fall.
+- A 1200×630 result card can be saved. It carries only the partner conditions, the assumptions and the result; your own income and height never enter the image or the URL.
+- Conditions and assumptions live in the URL, so a shared link reopens the same screen (`?s=female&a=2-3&i=500&n=30&r=20&y=5`; defaults are omitted).
+- The page is `noindex` so its assumption-driven numbers are not mistaken for the statistical pages in search results.
 - "Your position" counts, within the same sex and age band, the share of people at or above your income (published distribution) and height (normal approximation), and multiplies them assuming independence. It is not an attractiveness measurement.
-- The page is `noindex`.
 
 ## How the estimate works
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { dataset } from "../engine/dataset";
 import { computeEstimate } from "../engine/estimate";
 import { formatJapaneseCount } from "../engine/format";
@@ -16,15 +16,23 @@ import {
   type Assumptions,
 } from "./model";
 import { relaxOptions, SCENARIOS } from "./relax";
+import { downloadPlayCard, renderPlayCard } from "./share";
+import { DEFAULT_ASSUMPTIONS, parsePlay, playUrl } from "./url";
 import "./play.css";
 
-const DEFAULT_ASSUMPTIONS: Assumptions = {
-  meetPerYear: 30,
-  acceptRate: 0.2,
-  years: 5,
-};
+const initial = parsePlay(window.location.search);
 
 const num = (value: number) => value.toLocaleString("ja-JP");
+
+function ageRangeLabel(fromLabel: string, toLabel: string): string {
+  const start = fromLabel.match(/^(\d+)/)?.[1];
+  const all = toLabel.match(/\d+/g);
+  const end = all ? all[all.length - 1] : undefined;
+  if (start && end) {
+    return start === end ? toLabel : `${start}〜${end}歳`;
+  }
+  return fromLabel === toLabel ? fromLabel : `${fromLabel}〜${toLabel}`;
+}
 
 function Slider({
   label,
@@ -62,11 +70,12 @@ function Slider({
 }
 
 export function PlayApp() {
-  const [partner, setPartner] = useState<Conditions>({
-    ...DEFAULT_CONDITIONS,
-    maritals: ["never"],
-  });
-  const [assumptions, setAssumptions] = useState<Assumptions>(DEFAULT_ASSUMPTIONS);
+  const [partner, setPartner] = useState<Conditions>(
+    () => initial?.partner ?? { ...DEFAULT_CONDITIONS, maritals: ["never"] },
+  );
+  const [assumptions, setAssumptions] = useState<Assumptions>(
+    () => initial?.assumptions ?? DEFAULT_ASSUMPTIONS,
+  );
   const [selfSex, setSelfSex] = useState<Sex>("female");
   const [selfAge, setSelfAge] = useState(2);
   const [selfIncome, setSelfIncome] = useState(500);
@@ -118,6 +127,58 @@ export function PlayApp() {
 
   const patchAssumptions = (values: Partial<Assumptions>) =>
     setAssumptions((current) => ({ ...current, ...values }));
+
+  const cardRef = useRef<HTMLCanvasElement | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const shareUrl = useMemo(() => playUrl(partner, assumptions), [partner, assumptions]);
+
+  useEffect(() => {
+    history.replaceState(null, "", shareUrl);
+  }, [shareUrl]);
+
+  const cardLabels = useMemo(() => {
+    const region = partner.prefectures.find((code) => code !== "00000");
+    const regionLabel = region
+      ? dataset.meta.prefectures.find((prefecture) => prefecture.code === region)?.label ?? ""
+      : "";
+    return {
+      sexLabel: partner.sex === "male" ? "男性" : "女性",
+      ageLabel: ageRangeLabel(
+        dataset.meta.ageClasses[partner.ageFrom].label,
+        dataset.meta.ageClasses[partner.ageTo].label,
+      ),
+      incomeLabel:
+        partner.incomeMin > 0
+          ? dataset.meta.incomeClasses.find((income) => income.min === partner.incomeMin)?.label ??
+            `${partner.incomeMin}万円以上`
+          : "",
+      regionLabel,
+    };
+  }, [partner]);
+
+  useEffect(() => {
+    if (!cardRef.current || !model) return;
+    renderPlayCard(cardRef.current, {
+      sexLabel: cardLabels.sexLabel,
+      ageLabel: cardLabels.ageLabel,
+      incomeLabel: cardLabels.incomeLabel,
+      heightLabel: cardLabels.regionLabel,
+      assumptions,
+      model,
+      url: shareUrl,
+    });
+  }, [cardLabels, assumptions, model, shareUrl]);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   const mainUrl = useMemo(() => {
     const params = new URLSearchParams({
@@ -515,6 +576,33 @@ export function PlayApp() {
                 </p>
               </div>
             )}
+          </section>
+        ) : null}
+
+        {model ? (
+          <section className="play-share">
+            <h2>結果カード</h2>
+            <p className="play-muted">
+              画像には相手の条件・出会いの仮定・結果だけを載せています。自分の年収や身長は入りません。
+            </p>
+            <canvas
+              ref={cardRef}
+              className="share-canvas"
+              role="img"
+              aria-label="相手の条件と確率をまとめた結果カード"
+            />
+            <div className="share-actions">
+              <button
+                type="button"
+                className="play-reroll"
+                onClick={() => cardRef.current && downloadPlayCard(cardRef.current)}
+              >
+                PNGで保存
+              </button>
+              <button type="button" className="play-reroll" onClick={copyLink}>
+                {copied ? "コピーしました" : "この条件のURLをコピー"}
+              </button>
+            </div>
           </section>
         ) : null}
 

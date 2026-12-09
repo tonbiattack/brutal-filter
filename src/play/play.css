@@ -729,3 +729,29 @@
   color: #86b886;
   white-space: nowrap;
 }
+
+/* #28 結果カード */
+.play-share {
+  margin: 34px 0;
+}
+
+.play-share h2 {
+  margin: 0 0 8px;
+}
+
+.share-canvas {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  margin-top: 14px;
+  border: 1px solid rgba(236, 231, 219, 0.16);
+  background: #0b0c0d;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
