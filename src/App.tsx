@@ -10,6 +10,7 @@ import { SimulatorPanel } from "./components/SimulatorPanel";
 import { LiveBar } from "./components/LiveBar";
 import { dataset } from "./engine/dataset";
 import { computeEstimate } from "./engine/estimate";
+import { PRESETS } from "./engine/presets";
 import { downloadPoster, type PosterTheme } from "./engine/poster";
 import {
   currentUrl,
@@ -254,6 +255,31 @@ export function App() {
           数値は人口の推計であって、出会える人数や結婚できる確率ではありません。
         </p>
       </section>
+
+      <div className="preset-row" aria-label="条件の例">
+        <span className="preset-label">すぐ試す</span>
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            className="preset"
+            title={preset.description}
+            onClick={() => setConditions({ ...preset.conditions })}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
+      <nav className="section-nav" aria-label="ページ内の目次">
+        <a href="#result">推計結果</a>
+        <a href="#analysis-heading">条件をゆるめる</a>
+        <a href="#heatmap-heading">組み合わせ</a>
+        <a href="#ranking-heading">都道府県</a>
+        <a href="#compare">比較</a>
+        <a href="#export-heading">書き出し</a>
+        <a href="#method-heading">推計の方法</a>
+      </nav>
 
       {URL_SCENARIO_COUNT > 0 ? (
         <p className="scenario-banner">
