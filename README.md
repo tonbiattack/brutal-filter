@@ -65,6 +65,20 @@
 - **共有**: 条件を URL に埋め込み、一文コピー・X 共有・SNS 用 PNG の書き出し。OGP カード対応
 - **表示**: 日本語 UI、ダーク／ライトテーマ、スマートフォン対応
 
+## 特集ページ `/guides/`
+
+検索から来た人向けに、条件を絞った代表的な問いを静的ページとして公開しています。薄い自動生成を避けるため、意味のある5本から開始しました。
+
+- 東京都の30代・未婚は何人か（男女別・年収別）
+- 25〜34歳・未婚女性で年収500万円以上は何人か
+- 東京都の30代・未婚男性で年収600万円以上は何人か
+- 20代・未婚男性で身長170cm以上は何人か
+- 40代女性の未婚・離別・死別はそれぞれ何人か
+
+各ページは、本編と同じデータ・同じ計算（`scripts/guides.ts`）からビルド時にHTMLを生成します。母数・調査年・出典・仮定・本編への条件付きリンクを載せ、canonical / OGP / `sitemap.xml` / `robots.txt` を整備しています。`/play/` は `noindex` のままです。
+
+ページを追加するときは `scripts/guides.ts` の `buildGuides()` に1件足して `npm run build` を実行すると、`dist/guides/` と `sitemap.xml` が再生成されます。
+
 ## 分析機能の使い方
 
 画面を下へスクロールすると、条件を変えずに読める分析が並びます。
@@ -221,7 +235,7 @@ Brutal Filter は、公的統計から条件該当人口を推計し、その希
 npm install
 npm run dev        # 開発サーバー
 npm test           # 推計エンジンのテスト（vitest）
-npm run build      # 型チェック + 本番ビルド
+npm run build      # 型チェック + 本番ビルド + 特集ページ/sitemap 生成
 npm run data:build # 公的統計から src/data/dataset.json を再生成
 ```
 
@@ -238,6 +252,8 @@ src/
   data/dataset.json # data:build が生成（コミット対象）
 scripts/
   build_data.py    # e-Stat の Excel を JSON に変換
+  guides.ts        #   /guides/ の特集ページ（本文・数値・meta）を生成
+  build-guides.mjs #   ビルド後に dist/guides と sitemap.xml を書き出す
 docs/              # 推計方法・データ出典・画像
 ```
 

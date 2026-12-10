@@ -544,6 +544,7 @@ export function App() {
           データ生成 {new Date(dataset.meta.generatedAt).toLocaleDateString("ja-JP")}・MIT License
         </p>
         <p className="footer-meta">
+          <a href="./guides/">特集: 条件別の推計を読む →</a>　
           <a href="./play/">娯楽版: 出会える確率を試算する →</a>
         </p>
       </footer>

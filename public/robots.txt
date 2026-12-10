@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tonbiattack.github.io/brutal-filter/sitemap.xml
