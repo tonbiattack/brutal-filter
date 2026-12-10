@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ageClasses } from "./dataset";
 import {
   DEFAULT_CONDITIONS,
@@ -9,7 +9,9 @@ import {
   partnerConditionsFromSearch,
   serializeConditions,
   serializeSelf,
+  currentUrl,
 } from "./url";
+import { DEFAULT_SELF } from "./simulator";
 
 describe("URL の条件", () => {
   it("条件をクエリにして戻すと同じ条件になる", () => {
@@ -259,5 +261,30 @@ describe("信頼性分析のパラメーター", () => {
   it("明示された感度を優先する", () => {
     const state = parseShareState("?mode=marriage&us=1&uc=1&uf=3&usen=80");
     expect(state.credibility.sensitivity).toBeCloseTo(0.8, 10);
+  });
+});
+
+describe("共有用リンクの us の扱い", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("自分を含めない共有リンクは us=0 を明示し、自分の属性を書かない", () => {
+    vi.stubGlobal("window", { location: { origin: "https://example.com", pathname: "/" } });
+    const url = currentUrl(DEFAULT_CONDITIONS, [], {
+      mode: "simulator",
+      self: { ...DEFAULT_SELF },
+      includeSelf: false,
+    });
+    const params = new URL(url, "https://example.com").searchParams;
+    expect(params.get("us")).toBe("0");
+    expect(params.has("usx")).toBe(false);
+    expect(params.has("usa")).toBe(false);
+  });
+
+  it("us 未指定のシミュレーターURLは、既定で自分を含む扱いになる", () => {
+    const state = parseShareState("?mode=marriage&s=female&a=3-4");
+    expect(state.includeSelf).toBe(true);
+    expect(state.self).toBeNull();
   });
 });

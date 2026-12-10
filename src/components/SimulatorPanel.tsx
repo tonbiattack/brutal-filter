@@ -764,18 +764,22 @@ export function SimulatorPanel({
 
       <div className="share-panel">
         <h3 className="report-subhead">この画面を共有する</h3>
+        <p className="field-note">
+          共有するときは、自分の条件を含まないリンクを使ってください。アドレスバーの URL
+          は、再読み込みで同じ画面に戻れるよう、既定で自分の条件を含みます。
+        </p>
         <div className="export-actions">
-          <button type="button" className="primary-button" onClick={() => void copyCurrentUrl()}>
-            {copiedShare ? "コピーしました" : "この画面のURLをコピー"}
+          <button type="button" className="primary-button" onClick={() => void copyPartnerUrl()}>
+            {copiedPartner ? "コピーしました" : "共有用リンクをコピー（自分を含めない）"}
           </button>
-          <button type="button" className="ghost-button" onClick={() => void copyPartnerUrl()}>
-            {copiedPartner ? "コピーしました" : "相手の条件だけのURLをコピー"}
+          <button type="button" className="ghost-button" onClick={() => void copyCurrentUrl()}>
+            {copiedShare ? "コピーしました" : "この画面のURLをコピー"}
           </button>
         </div>
         <p className="field-note">
           {includeSelf
-            ? "いまのURLには、自分の条件と出会いの設定も含まれています。URLはブラウザの履歴やアクセスログに残ることがあるため、共有先に注意してください。"
-            : "いまのURLには、相手の条件だけが入っています。自分の条件も含めるには、画面上部の「自分の条件と出会いの設定もURLに含める」をオンにしてください。"}
+            ? "いまの URL には自分の条件も入っています。共有相手に自分の入力を渡したくないときは、上の「共有用リンク」を使ってください。"
+            : "いまの URL に自分の条件は入っていません（画面上部のスイッチがオフ）。"}
         </p>
       </div>
 

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   heightRangeLabel,
   incomeRangeLabel,
   INCOME_OPTIONS,
 } from "../engine/dataset";
+import { frechetBounds } from "../engine/bounds";
 import { impactOfConditions } from "../engine/impact";
 import { sensitivityByAge, sensitivityByIncome } from "../engine/estimate";
 import {
@@ -79,6 +80,12 @@ export function ResultCard({
   const displayedPercentage = estimate.base > 0 ? (displayedMatched / estimate.base) * 100 : 0;
   const displayedOneInN = displayedMatched > 0 ? estimate.base / displayedMatched : null;
   const dots = Math.round(displayedPercentage * 10);
+  const bounds = useMemo(() => frechetBounds(dataset, conditions), [dataset, conditions]);
+  const boundsRounded = {
+    lower: Math.round(bounds.lower / 100) * 100,
+    upper: Math.round(bounds.upper / 100) * 100,
+  };
+  const showBounds = bounds.available && bounds.upper > bounds.lower;
 
   const copySentence = () => {
     if (!sentence) return;
@@ -334,6 +341,17 @@ export function ResultCard({
             いずれもモデル上の仮定に基づく値で、信頼区間でも母集団の厳密な上限でもありません。
           </p>
         </div>
+      )}
+
+      {showBounds && (
+        <p className="note-bounds">
+          婚姻・年収・身長が同時に重なる人数は公表されていません。公表された割合だけから言える範囲は約
+          {formatJapaneseCount(boundsRounded.lower)}〜{formatJapaneseCount(boundsRounded.upper)}人です。
+          実際の人数はこの範囲のどこかになります。上の推計は公表された割合を掛け合わせた目安で、
+          {estimate.matched < bounds.lower || estimate.matched > bounds.upper
+            ? "この範囲の外にあります。割合の適用（仮定）が実態と合っていない可能性があります。"
+            : "この範囲の中にあります。"}
+        </p>
       )}
 
       {!incomplete && (

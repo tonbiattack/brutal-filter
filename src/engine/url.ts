@@ -177,8 +177,10 @@ export interface ShareOptions {
   self?: SelfProfile;
   meetup?: MeetupInputs;
   credibility?: CredibilityInputs;
-  /** 自分の入力をURLに含めるか。既定は false（個人情報を残さない）。 */
+  /** 自分の入力をURLに含めるか。シミュレーターでは既定 true、推計タブでは既定 false。 */
   includeSelf?: boolean;
+  /** 詳細分析（組み合わせ・都道府県・比較・書き出し）を開いた状態か。 */
+  detail?: boolean;
 }
 
 const SELF_MARITALS: SelfMarital[] = ["never", "widowed", "divorced"];
@@ -318,6 +320,7 @@ export function currentUrl(
   const { origin, pathname } = window.location;
   const params = new URLSearchParams(serializeConditions(conditions));
   if (options.mode === "simulator") params.set("mode", "marriage");
+  if (options.detail) params.set("detail", "1");
   for (const scenario of scenarios.slice(0, MAX_SCENARIOS)) {
     params.append("sc", serializeConditions(scenario.conditions));
   }
@@ -348,3 +351,4 @@ export function parseScenarioList(params: URLSearchParams): Scenario[] {
       conditions: parseConditions(raw),
     }));
 }
+

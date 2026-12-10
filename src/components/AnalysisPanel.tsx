@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Conditions, Dataset } from "../engine/types";
 import { computeEstimate } from "../engine/estimate";
 import { ALL_AXES, AXIS_LABEL, relaxCandidates, solveTarget, type AxisKey } from "../engine/candidates";
+import { planRelaxations } from "../engine/relax";
 import { formatEstimatedCount } from "../engine/format";
 import { ReportSection } from "./ReportSection";
 
@@ -16,6 +17,7 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
   const [target, setTarget] = useState("500000");
   const [axes, setAxes] = useState<AxisKey[]>(ALL_AXES);
   const [solved, setSolved] = useState<ReturnType<typeof solveTarget> | null>(null);
+  const [plan, setPlan] = useState<ReturnType<typeof planRelaxations> | null>(null);
 
   const relaxed = useMemo(() => {
     return relaxCandidates(conditions, axes).map((candidate) => {
@@ -35,6 +37,13 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
     const value = Number(target);
     if (!Number.isFinite(value) || value <= 0) return;
     setSolved(solveTarget(dataset, conditions, value, axes));
+    setPlan(null);
+  };
+
+  const runPlan = () => {
+    const value = Number(target);
+    if (!Number.isFinite(value) || value <= 0) return;
+    setPlan(planRelaxations(dataset, conditions, value, axes));
   };
 
   return (
@@ -130,10 +139,48 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
             ))}
           </div>
         </fieldset>
-        <button type="button" className="button primary" onClick={runSolver} disabled={axes.length === 0}>
-          条件を探す
-        </button>
+        <div className="export-actions">
+          <button type="button" className="button primary" onClick={runSolver} disabled={axes.length === 0}>
+            条件を探す
+          </button>
+          <button type="button" className="ghost-button" onClick={runPlan}>
+            変更コストの小さい順に組み合わせる
+          </button>
+        </div>
       </div>
+
+      {plan ? (
+        <div className="solver-result" role="status">
+          <p className="solver-status">
+            {plan.reached
+              ? `目標に届くまで、変更コストの合計 ${plan.totalCost} で届きます。`
+              : plan.reason ?? "目標に届きませんでした。"}
+          </p>
+          <p className="note">
+            目標: {Number(target).toLocaleString("ja-JP")}人 / 到達: {formatEstimatedCount(plan.finalMatched)}人
+            （コストは年齢1歳=1、年収100万円=1、身長5cm=1、婚姻歴の拡大=2、全国化=3）
+          </p>
+          {plan.steps.length > 0 ? (
+            <ol className="plan-steps">
+              {plan.steps.map((step, index) => (
+                <li key={`${step.label}-${index}`}>
+                  {step.detail}（+{formatEstimatedCount(step.matched - step.matchedBefore)}人 →{" "}
+                  {formatEstimatedCount(step.matched)}人）
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {plan.steps.length > 0 ? (
+            <button
+              type="button"
+              className="ghost-button"
+              onClick={() => onApply(plan.steps[plan.steps.length - 1].conditions)}
+            >
+              この計画を適用する
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {solved ? (
         <div className="solver-result" role="status">

@@ -74,6 +74,9 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [copied, setCopied] = useState(false);
   const [mode, setMode] = useState<Mode>(INITIAL_SHARE.mode);
+  const [detail, setDetail] = useState(
+    () => new URLSearchParams(window.location.search).get("detail") === "1",
+  );
   const [self, setSelf] = useState<SelfProfile>(INITIAL_SHARE.self ?? DEFAULT_SELF);
   const [meetup, setMeetup] = useState<MeetupInputs>(INITIAL_SHARE.meetup);
   const [credibility, setCredibility] = useState<CredibilityInputs>(
@@ -135,7 +138,7 @@ export function App() {
   useEffect(() => {
     const next =
       mode === "estimate"
-        ? currentUrl(conditions, scenarios, { mode: "estimate" })
+        ? currentUrl(conditions, scenarios, { mode: "estimate", detail })
         : currentUrl(partner, [], {
             mode: "simulator",
             self,
@@ -149,7 +152,7 @@ export function App() {
     } else {
       window.history.replaceState(null, "", next);
     }
-  }, [conditions, scenarios, mode, partner, self, meetup, credibility, includeSelf]);
+  }, [conditions, scenarios, mode, partner, self, meetup, credibility, includeSelf, detail]);
 
   // ブラウザの戻る・進むでタブと条件を復元する
   useEffect(() => {
@@ -211,6 +214,17 @@ export function App() {
     }
   }, [conditions, scenarios]);
 
+  const playHref = useMemo(() => {
+    const params = new URLSearchParams({
+      s: conditions.sex,
+      a: `${conditions.ageFrom}-${conditions.ageTo}`,
+    });
+    const regions = conditions.prefectures.filter((code) => code !== "00000");
+    if (regions.length > 0) params.set("p", regions.join(","));
+    if (conditions.incomeMin > 0) params.set("i", String(conditions.incomeMin));
+    return `./play/?${params.toString()}`;
+  }, [conditions]);
+
   return (
     <div className="app">
       <header className="masthead">
@@ -242,6 +256,9 @@ export function App() {
         >
           婚活シミュレーター
         </button>
+        <a className="tab tab-link" href={playHref}>
+          Play版<span className="tab-sub">出会いの確率</span>
+        </a>
       </nav>
 
       {mode === "estimate" ? (
@@ -274,10 +291,14 @@ export function App() {
       <nav className="section-nav" aria-label="ページ内の目次">
         <a href="#result">推計結果</a>
         <a href="#analysis-heading">条件をゆるめる</a>
-        <a href="#heatmap-heading">組み合わせ</a>
-        <a href="#ranking-heading">都道府県</a>
-        <a href="#compare">比較</a>
-        <a href="#export-heading">書き出し</a>
+        {detail ? (
+          <>
+            <a href="#heatmap-heading">組み合わせ</a>
+            <a href="#ranking-heading">都道府県</a>
+            <a href="#compare">比較</a>
+            <a href="#export-heading">書き出し</a>
+          </>
+        ) : null}
         <a href="#method-heading">推計の方法</a>
       </nav>
 
@@ -304,6 +325,14 @@ export function App() {
         />
       </main>
 
+      <p className="play-cta">
+        <a href={playHref}>この条件で、出会える確率を遊ぶ（Play版）→</a>
+        <span className="play-cta-note">
+          分母は同じ推計、確率は仮定からの計算です。
+          {(conditions.heightMin ?? 0) > 0 ? "身長条件はPlay版では扱いません。" : ""}
+        </span>
+      </p>
+
       <AnalysisPanel
         dataset={dataset}
         conditions={conditions}
@@ -311,30 +340,50 @@ export function App() {
         onSave={addScenario}
       />
 
-      <HeatmapPanel dataset={dataset} conditions={conditions} onApply={setConditions} />
+      {detail ? (
+        <>
+          <div className="detail-close-row">
+            <button type="button" className="detail-close" onClick={() => setDetail(false)}>
+              詳しい分析を閉じる
+            </button>
+          </div>
 
-      <RankingPanel dataset={dataset} conditions={conditions} onApply={setConditions} />
+          <HeatmapPanel dataset={dataset} conditions={conditions} onApply={setConditions} />
 
-      <ComparisonPanel
-        dataset={dataset}
-        current={conditions}
-        scenarios={scenarios}
-        maxScenarios={MAX_SCENARIOS}
-        onAdd={() => addScenario(conditions)}
-        onRemove={(id) => setScenarios((list) => list.filter((scenario) => scenario.id !== id))}
-        onApply={(id) => {
-          if (id === "current") return;
-          const scenario = scenarios.find((item) => item.id === id);
-          if (scenario) setConditions({ ...scenario.conditions });
-        }}
-      />
+          <RankingPanel dataset={dataset} conditions={conditions} onApply={setConditions} />
 
-      <ExportPanel
-        dataset={dataset}
-        estimate={estimate}
-        scenarios={scenarios}
-        shareUrl={currentUrl(conditions, scenarios)}
-      />
+          <ComparisonPanel
+            dataset={dataset}
+            current={conditions}
+            scenarios={scenarios}
+            maxScenarios={MAX_SCENARIOS}
+            onAdd={() => addScenario(conditions)}
+            onRemove={(id) => setScenarios((list) => list.filter((scenario) => scenario.id !== id))}
+            onApply={(id) => {
+              if (id === "current") return;
+              const scenario = scenarios.find((item) => item.id === id);
+              if (scenario) setConditions({ ...scenario.conditions });
+            }}
+          />
+
+          <ExportPanel
+            dataset={dataset}
+            estimate={estimate}
+            scenarios={scenarios}
+            shareUrl={currentUrl(conditions, scenarios, { detail })}
+          />
+        </>
+      ) : (
+        <div className="detail-gate">
+          <button type="button" className="detail-open" onClick={() => setDetail(true)}>
+            詳しい分析を表示する
+          </button>
+          <p>
+            組み合わせ・都道府県ランキング・条件セットの比較・書き出しは、必要なときに開けます。
+            まずは条件と推計結果、条件をゆるめたときの変化から見てください。
+          </p>
+        </div>
+      )}
 
       <section className="method" aria-labelledby="method-heading">
         <h2 id="method-heading">
@@ -501,3 +550,5 @@ export function App() {
     </div>
   );
 }
+
+

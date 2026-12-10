@@ -2496,3 +2496,116 @@ table.heatmap tbody th {
   }
 }
 
+
+/* #30 本編とPlay版の導線 */
+.tab-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.tab-link:hover {
+  color: var(--text);
+}
+
+.tab-sub {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--text-mute);
+}
+
+.play-cta {
+  margin: 28px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+}
+
+.play-cta a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  font-weight: 600;
+}
+
+.play-cta a:hover {
+  border-bottom-color: var(--accent);
+}
+
+.play-cta-note {
+  font-size: 13px;
+  color: var(--text-mute);
+}
+
+/* #34 段階的な詳細表示 */
+.detail-gate {
+  margin: 36px 0;
+  padding: 22px 24px;
+  border: 1px solid var(--rule);
+  background: var(--bg-raised);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}
+
+.detail-gate p {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.detail-open,
+.detail-close {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--rule-strong);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 9px 16px;
+  cursor: pointer;
+  min-height: 40px;
+}
+
+.detail-open:hover,
+.detail-close:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.detail-close-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 26px 0 0;
+}
+
+.detail-close {
+  color: var(--text-mute);
+  border-color: var(--rule);
+}
+
+.note-bounds {
+  margin: 10px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule-strong);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-soft);
+}
+
+.plan-steps {
+  margin: 14px 0 18px;
+  padding-left: 22px;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.plan-steps li::marker {
+  color: var(--accent-small);
+}
