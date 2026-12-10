@@ -942,7 +942,8 @@ select:hover {
 }
 
 .footer-meta {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 

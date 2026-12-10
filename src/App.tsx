@@ -26,6 +26,7 @@ import {
 import { DEFAULT_SELF, type MeetupInputs, type SelfProfile } from "./engine/simulator";
 import { DEFAULT_CREDIBILITY, type CredibilityInputs } from "./engine/credibility";
 import type { Conditions } from "./engine/types";
+import { readLanguage, useI18n } from "./i18n";
 
 type Theme = PosterTheme;
 
@@ -68,6 +69,7 @@ const INITIAL_SHARE = parseShareState(window.location.search);
 const URL_SCENARIO_COUNT = parseScenarioList(new URLSearchParams(window.location.search)).length;
 
 export function App() {
+  const { lang, setLang, tr } = useI18n();
   const [conditions, setConditions] = useState<Conditions>(() =>
     parseConditions(window.location.search),
   );
@@ -148,12 +150,31 @@ export function App() {
             includeSelf,
           });
     const currentMode = new URLSearchParams(window.location.search).get("mode") === "marriage" ? "simulator" : "estimate";
+    const url = new URL(next, window.location.href);
+    if (lang === "en") url.searchParams.set("lang", "en");
+    else url.searchParams.delete("lang");
+    const href = `${url.pathname}${url.search}`;
     if (currentMode !== mode) {
-      window.history.pushState(null, "", next);
+      window.history.pushState(null, "", href);
     } else {
-      window.history.replaceState(null, "", next);
+      window.history.replaceState(null, "", href);
     }
-  }, [conditions, scenarios, mode, partner, self, meetup, credibility, includeSelf, detail]);
+  }, [conditions, scenarios, mode, partner, self, meetup, credibility, includeSelf, detail, lang]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title =
+      lang === "en"
+        ? "Brutal Filter — How many people in Japan match your filters?"
+        : "Brutal Filter — 希望条件に合う人は、日本に何人いるか";
+    const description = document.querySelector('meta[name="description"]');
+    description?.setAttribute(
+      "content",
+      lang === "en"
+        ? "Estimate how many people in Japan match your filters, using census and employment statistics."
+        : "希望条件に当てはまる人が日本に何人いるかを、国勢調査と就業構造基本調査から推計するツール。",
+    );
+  }, [lang]);
 
   // ブラウザの戻る・進むでタブと条件を復元する
   useEffect(() => {
@@ -176,6 +197,7 @@ export function App() {
       setMeetup(state.meetup);
       setCredibility(state.credibility.enabled ? state.credibility : DEFAULT_CREDIBILITY);
       setIncludeSelf(state.includeSelf);
+      setLang(readLanguage(window.location.search));
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -234,20 +256,28 @@ export function App() {
           type="button"
           className="theme-toggle"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          aria-label={theme === "dark" ? "ライトテーマに切り替える" : "ダークテーマに切り替える"}
+          aria-label={theme === "dark" ? tr("ライトテーマに切り替える") : tr("ダークテーマに切り替える")}
         >
-          {theme === "dark" ? "ライト" : "ダーク"}
+          {theme === "dark" ? tr("ライト") : tr("ダーク")}
+        </button>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={() => setLang(lang === "ja" ? "en" : "ja")}
+          aria-label={tr("言語を切り替える")}
+        >
+          {lang === "ja" ? "EN" : "JA"}
         </button>
       </header>
 
-      <nav className="tabs" aria-label="表示モード">
+      <nav className="tabs" aria-label={tr("表示モード")}>
         <button
           type="button"
           className={mode === "estimate" ? "tab is-active" : "tab"}
           aria-pressed={mode === "estimate"}
           onClick={() => setMode("estimate")}
         >
-          人口推計
+          {tr("人口推計")}
         </button>
         <button
           type="button"
@@ -255,10 +285,10 @@ export function App() {
           aria-pressed={mode === "simulator"}
           onClick={() => setMode("simulator")}
         >
-          婚活シミュレーター
+          {tr("婚活シミュレーター")}
         </button>
         <a className="tab tab-link" href={playHref}>
-          Play版<span className="tab-sub">出会いの確率</span>
+          Play<span className="tab-sub">{tr("出会いの確率")}</span>
         </a>
       </nav>
 
@@ -267,15 +297,16 @@ export function App() {
       <LiveBar estimate={estimate} />
 
       <section className="intro">
-        <h1>希望条件に合う人は、日本に何人いるか</h1>
+        <h1>{tr("希望条件に合う人は、日本に何人いるか")}</h1>
         <p className="lede">
-          国勢調査と就業構造基本調査から、条件に当てはまる人の数を推計します。
-          数値は人口の推計であって、出会える人数や結婚できる確率ではありません。
+          {tr("国勢調査と就業構造基本調査から、条件に当てはまる人の数を推計します。")}
+          {lang === "en" ? " " : ""}
+          {tr("数値は人口の推計であって、出会える人数や結婚できる確率ではありません。")}
         </p>
       </section>
 
-      <div className="preset-row" aria-label="条件の例">
-        <span className="preset-label">すぐ試す</span>
+      <div className="preset-row" aria-label={tr("条件の例")}>
+        <span className="preset-label">{tr("すぐ試す")}</span>
         {PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -284,29 +315,29 @@ export function App() {
             title={preset.description}
             onClick={() => setConditions({ ...preset.conditions })}
           >
-            {preset.label}
+            {lang === "en" ? preset.labelEn : preset.label}
           </button>
         ))}
       </div>
 
-      <nav className="section-nav" aria-label="ページ内の目次">
-        <a href="#result">推計結果</a>
-        <a href="#analysis-heading">条件をゆるめる</a>
+      <nav className="section-nav" aria-label={tr("ページ内の目次")}>
+        <a href="#result">{tr("推計結果")}</a>
+        <a href="#analysis-heading">{tr("条件をゆるめる")}</a>
         {detail ? (
           <>
-            <a href="#heatmap-heading">組み合わせ</a>
-            <a href="#ranking-heading">都道府県</a>
-            <a href="#compare">比較</a>
-            <a href="#export-heading">書き出し</a>
+            <a href="#heatmap-heading">{tr("組み合わせ")}</a>
+            <a href="#ranking-heading">{tr("都道府県")}</a>
+            <a href="#compare">{tr("比較")}</a>
+            <a href="#export-heading">{tr("書き出し")}</a>
           </>
         ) : null}
-        <a href="#method-heading">推計の方法</a>
+        <a href="#method-heading">{tr("推計の方法")}</a>
       </nav>
 
       {URL_SCENARIO_COUNT > 0 ? (
         <p className="scenario-banner">
-          このURLには比較条件が{URL_SCENARIO_COUNT}件含まれています。
-          <a href="#compare">比較表を見る</a>
+          {tr("このURLには比較条件が")}{URL_SCENARIO_COUNT}{tr("件含まれています。")}
+          <a href="#compare">{tr("比較表を見る")}</a>
         </p>
       ) : null}
 
@@ -333,10 +364,10 @@ export function App() {
       />
 
       <p className="play-cta">
-        <a href={playHref}>この条件で、出会える確率を遊ぶ（Play版）→</a>
+        <a href={playHref}>{tr("この条件で、出会える確率を遊ぶ（Play版）")}→</a>
         <span className="play-cta-note">
-          分母は同じ推計、確率は仮定からの計算です。
-          {(conditions.heightMin ?? 0) > 0 ? "身長条件はPlay版では扱いません。" : ""}
+          {tr("分母は同じ推計、確率は仮定からの計算です。")}
+          {(conditions.heightMin ?? 0) > 0 ? tr("身長条件はPlay版では扱いません。") : ""}
         </span>
       </p>
 
@@ -351,7 +382,7 @@ export function App() {
         <>
           <div className="detail-close-row">
             <button type="button" className="detail-close" onClick={() => setDetail(false)}>
-              詳しい分析を閉じる
+              {tr("詳しい分析を閉じる")}
             </button>
           </div>
 
@@ -383,11 +414,11 @@ export function App() {
       ) : (
         <div className="detail-gate">
           <button type="button" className="detail-open" onClick={() => setDetail(true)}>
-            詳しい分析を表示する
+            {tr("詳しい分析を表示する")}
           </button>
           <p>
-            組み合わせ・都道府県ランキング・条件セットの比較・書き出しは、必要なときに開けます。
-            まずは条件と推計結果、条件をゆるめたときの変化から見てください。
+            {tr("組み合わせ・都道府県ランキング・条件セットの比較・書き出しは、必要なときに開けます。")}
+            {tr("まずは条件と推計結果、条件をゆるめたときの変化から見てください。")}
           </p>
         </div>
       )}
@@ -401,7 +432,7 @@ export function App() {
             aria-controls="method-body"
             onClick={() => setMethodOpen((value) => !value)}
           >
-            <span>推計の方法と限界</span>
+            <span>{tr("推計の方法と限界")}</span>
             <span className="disclosure-mark" aria-hidden="true">
               {methodOpen ? "−" : "＋"}
             </span>
@@ -508,7 +539,7 @@ export function App() {
           </ol>
         </div>
 
-        <h3>出典</h3>
+        <h3>{tr("出典")}</h3>
         <ul className="sources">
           {dataset.sources.map((source) => (
             <li key={source.id}>
@@ -545,14 +576,14 @@ export function App() {
 
       <footer className="app-footer">
         <p>
-          本アプリは公的統計を基にした推計ツールです。特定の個人・属性を評価するものではなく、結婚や交際を保証するものでもありません。
+          {tr("本アプリは公的統計を基にした推計ツールです。特定の個人・属性を評価するものではなく、結婚や交際を保証するものでもありません。")}
         </p>
         <p className="footer-meta">
-          データ生成 {new Date(dataset.meta.generatedAt).toLocaleDateString("ja-JP")}・MIT License
+          {tr("データ生成")} {new Date(dataset.meta.generatedAt).toLocaleDateString(lang === "en" ? "en-US" : "ja-JP")}・MIT License
         </p>
         <p className="footer-meta">
-          <a href="./guides/">特集: 条件別の推計を読む →</a>　
-          <a href="./play/">娯楽版: 出会える確率を試算する →</a>
+          <a href="./guides/">{tr("特集: 条件別の推計を読む")} →</a>　
+          <a href={playHref}>{tr("娯楽版: 出会える確率を試算する")} →</a>
         </p>
       </footer>
     </div>

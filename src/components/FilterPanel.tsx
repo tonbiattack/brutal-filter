@@ -9,10 +9,10 @@ import {
   INCOME_OPTIONS,
   incomeMaxLabel,
   incomeOptionLabel,
-  prefectureListLabel,
   prefectures,
   REGIONS,
 } from "../engine/dataset";
+import { useI18n } from "../i18n";
 import type { Conditions, Marital, Sex } from "../engine/types";
 
 interface Props {
@@ -34,6 +34,17 @@ const MARITAL_CHOICES: { value: Marital; label: string }[] = [
   { value: "divorced", label: "離別" },
 ];
 
+const REGION_EN: Record<string, string> = {
+  "北海道": "Hokkaido",
+  "東北": "Tohoku",
+  "関東": "Kanto",
+  "中部": "Chubu",
+  "近畿": "Kansai",
+  "中国": "Chugoku",
+  "四国": "Shikoku",
+  "九州・沖縄": "Kyushu & Okinawa",
+};
+
 export function FilterPanel({
   conditions,
   onChange,
@@ -42,6 +53,7 @@ export function FilterPanel({
   headingId = "filters-heading",
   excludeMarried = false,
 }: Props) {
+  const { lang, tr, age, incomeRange, heightRange, pref } = useI18n();
   const [query, setQuery] = useState("");
   const update = (patch: Partial<Conditions>) => onChange({ ...conditions, ...patch });
 
@@ -53,9 +65,15 @@ export function FilterPanel({
   };
 
   const filtered = useMemo(() => {
-    const needle = query.trim();
-    return needle ? prefectures.filter((p) => p.label.includes(needle) || p.code.includes(needle)) : prefectures;
-  }, [query]);
+    const needle = query.trim().toLowerCase();
+    if (!needle) return prefectures;
+    return prefectures.filter(
+      (p) =>
+        p.label.includes(needle) ||
+        p.code.includes(needle) ||
+        (pref(p.code) ?? "").toLowerCase().includes(needle),
+    );
+  }, [query, pref]);
 
   const togglePrefecture = (code: string) => {
     if (code === "00000") {
@@ -93,6 +111,20 @@ export function FilterPanel({
     update({ maritals: same ? ["any"] : next });
   };
 
+  const prefectureSummary = () => {
+    if (conditions.prefectures.includes("00000")) return tr("全国");
+    if (lang !== "en") {
+      return conditions.prefectures
+        .map((code) => prefectures.find((p) => p.code === code)?.label ?? code)
+        .join("、");
+    }
+    if (conditions.prefectures.length === 47) return "All 47 prefectures";
+    if (conditions.prefectures.length <= 3) {
+      return conditions.prefectures.map((code) => pref(code)).join(", ");
+    }
+    return `${conditions.prefectures.length} prefectures`;
+  };
+
   const incomeApplied = conditions.incomeMin > 0 || conditions.incomeMax > 0;
   const anyMarital = conditions.maritals.includes("any");
   const noSpouseSelected =
@@ -103,15 +135,15 @@ export function FilterPanel({
   return (
     <section className="filters" aria-labelledby={headingId}>
       <div className="filters-head">
-        <h2 id={headingId}>{title}</h2>
+        <h2 id={headingId}>{tr(title)}</h2>
         <button type="button" className="text-button" onClick={onReset}>
-          リセット
+          {tr("リセット")}
         </button>
       </div>
 
       <fieldset className="field field-sex">
-        <legend>相手の性別</legend>
-        <div className="segmented" role="radiogroup" aria-label="相手の性別">
+        <legend>{tr("相手の性別")}</legend>
+        <div className="segmented" role="radiogroup" aria-label={tr("相手の性別")}>
           {(
             [
               { value: "male", label: "男性" },
@@ -126,7 +158,7 @@ export function FilterPanel({
               className={conditions.sex === option.value ? "segment is-active" : "segment"}
               onClick={() => update({ sex: option.value })}
             >
-              {option.label}
+              {tr(option.label)}
             </button>
           ))}
         </div>
@@ -134,31 +166,31 @@ export function FilterPanel({
 
       <div className="field">
         <span className="field-label" id="age-label">
-          年齢
+          {tr("年齢")}
         </span>
         <div className="age-range" role="group" aria-labelledby="age-label">
           <select
-            aria-label="年齢の下限"
+            aria-label={tr("年齢（下限）")}
             value={conditions.ageFrom}
             onChange={(event) => changeAgeFrom(Number(event.target.value))}
           >
-            {ageClasses.map((age, index) => (
-              <option key={age.code} value={index}>
-                {age.label}
+            {ageClasses.map((item, index) => (
+              <option key={item.code} value={index}>
+                {lang === "en" ? age(index) : item.label}
               </option>
             ))}
           </select>
           <span className="range-sep" aria-hidden="true">
-            〜
+            –
           </span>
           <select
-            aria-label="年齢の上限"
+            aria-label={tr("年齢（上限）")}
             value={conditions.ageTo}
             onChange={(event) => changeAgeTo(Number(event.target.value))}
           >
-            {ageClasses.map((age, index) => (
-              <option key={age.code} value={index}>
-                {age.label}
+            {ageClasses.map((item, index) => (
+              <option key={item.code} value={index}>
+                {lang === "en" ? age(index) : item.label}
               </option>
             ))}
           </select>
@@ -167,16 +199,16 @@ export function FilterPanel({
 
       <div className="field field-prefectures">
         <span className="field-label" id="pref-label">
-          都道府県
+          {tr("都道府県")}
         </span>
         <div className="pref-summary" aria-live="polite">
-          {prefectureListLabel(conditions.prefectures)}
+          {prefectureSummary()}
         </div>
         <details className="pref-picker">
-          <summary>都道府県を選ぶ</summary>
+          <summary>{tr("都道府県を選ぶ")}</summary>
           <div className="pref-quick">
             <button type="button" className="chip" aria-pressed={conditions.prefectures[0] === "00000"} onClick={() => update({ prefectures: ["00000"] })}>
-              全国
+              {tr("全国")}
             </button>
             {REGIONS.map((region) => {
               const active = region.codes.every((c) => conditions.prefectures.includes(c));
@@ -188,7 +220,7 @@ export function FilterPanel({
                   aria-pressed={active}
                   onClick={() => applyRegion(region.codes)}
                 >
-                  {region.label}
+                  {lang === "en" ? (REGION_EN[region.label] ?? region.label) : region.label}
                 </button>
               );
             })}
@@ -196,8 +228,8 @@ export function FilterPanel({
           <input
             type="search"
             className="pref-search"
-            placeholder="都道府県名で絞り込む"
-            aria-label="都道府県名で絞り込む"
+            placeholder={lang === "en" ? "Filter by prefecture name" : "都道府県名で絞り込む"}
+            aria-label={lang === "en" ? "Filter by prefecture name" : "都道府県名で絞り込む"}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -212,21 +244,23 @@ export function FilterPanel({
                       checked={checked}
                       onChange={() => togglePrefecture(prefecture.code)}
                     />
-                    <span>{prefecture.label}</span>
+                    <span>{lang === "en" ? pref(prefecture.code) : prefecture.label}</span>
                   </label>
                 </li>
               );
             })}
-            {filtered.length === 0 && <li className="pref-empty">該当する都道府県がありません。</li>}
+            {filtered.length === 0 && (
+              <li className="pref-empty">{lang === "en" ? "No matching prefecture." : "該当する都道府県がありません。"}</li>
+            )}
           </ul>
         </details>
       </div>
 
       <fieldset className="field field-marital">
-        <legend>婚姻歴</legend>
+        <legend>{tr("婚姻歴")}</legend>
         <label className="check">
           <input type="checkbox" checked={anyMarital} onChange={() => toggleMarital("any")} />
-          <span>こだわらない（総数）</span>
+          <span>{tr("こだわらない（総数）")}</span>
         </label>
         <div className="check-grid">
           {MARITAL_CHOICES.filter((choice) => !excludeMarried || choice.value !== "married").map((choice) => (
@@ -237,7 +271,7 @@ export function FilterPanel({
                 disabled={anyMarital}
                 onChange={() => toggleMarital(choice.value)}
               />
-              <span>{choice.label}</span>
+              <span>{tr(choice.label)}</span>
             </label>
           ))}
         </div>
@@ -247,20 +281,22 @@ export function FilterPanel({
           aria-pressed={noSpouseSelected}
           onClick={selectNoSpouse}
         >
-          配偶者なし（未婚＋死別＋離別）
+          {lang === "en" ? "No spouse (never + widowed + divorced)" : "配偶者なし（未婚＋死別＋離別）"}
         </button>
         {!anyMarital && conditions.maritals.some((m) => m !== "never" && m !== "any") && (
           <p className="field-note">
-            この婚姻歴の所得分布は公表されていないため、年収条件は「婚姻歴を問わない分布」で近似します。
+            {lang === "en"
+              ? "Income distributions for this marital status are not published, so the income filter uses the distribution for all marital statuses."
+              : "この婚姻歴の所得分布は公表されていないため、年収条件は「婚姻歴を問わない分布」で近似します。"}
           </p>
         )}
       </fieldset>
 
       <fieldset className="field field-income">
-        <legend>年収</legend>
+        <legend>{tr("年収")}</legend>
         <div className="age-range">
           <select
-            aria-label="年収の下限"
+            aria-label={tr("年収の下限")}
             value={conditions.incomeMin}
             onChange={(event) => {
               const incomeMin = Number(event.target.value);
@@ -269,15 +305,15 @@ export function FilterPanel({
           >
             {INCOME_OPTIONS.map((value) => (
               <option key={value} value={value}>
-                {incomeOptionLabel(value)}
+                {lang === "en" ? incomeRange(value, 0) : incomeOptionLabel(value)}
               </option>
             ))}
           </select>
           <span className="range-sep" aria-hidden="true">
-            〜
+            –
           </span>
           <select
-            aria-label="年収の上限"
+            aria-label={tr("年収の上限")}
             value={conditions.incomeMax}
             onChange={(event) => {
               const incomeMax = Number(event.target.value);
@@ -286,23 +322,27 @@ export function FilterPanel({
           >
             {INCOME_MAX_OPTIONS.map((value) => (
               <option key={value} value={value}>
-                {incomeMaxLabel(value)}
+                {lang === "en" ? (value === 0 ? "No upper limit" : `up to ¥${value / 100}M`) : incomeMaxLabel(value)}
               </option>
             ))}
           </select>
         </div>
         <p className="field-note">
           {incomeApplied
-            ? "所得不詳・無業の人は条件を満たさないものとして下限を推計します。"
-            : "所得では絞り込まず、婚姻歴までの人数を返します。"}
+            ? lang === "en"
+              ? "People with unknown income or no job are treated as not matching, so this is a lower bound."
+              : "所得不詳・無業の人は条件を満たさないものとして下限を推計します。"
+            : lang === "en"
+              ? "No income filter: the count up to marital status is returned."
+              : "所得では絞り込まず、婚姻歴までの人数を返します。"}
         </p>
       </fieldset>
 
       <fieldset className="field field-height">
-        <legend>身長（参考）</legend>
+        <legend>{lang === "en" ? "Height (optional)" : "身長（参考）"}</legend>
         <div className="age-range">
           <select
-            aria-label="身長の下限"
+            aria-label={tr("身長（下限）")}
             value={conditions.heightMin ?? 0}
             onChange={(event) => {
               const next = Number(event.target.value);
@@ -313,13 +353,13 @@ export function FilterPanel({
           >
             {HEIGHT_OPTIONS.map((value) => (
               <option key={value} value={value}>
-                {heightOptionLabel(value)}
+                {lang === "en" ? heightRange(value, 0) : heightOptionLabel(value)}
               </option>
             ))}
           </select>
-          <span className="range-sep">〜</span>
+          <span className="range-sep">–</span>
           <select
-            aria-label="身長の上限"
+            aria-label={tr("身長（上限）")}
             value={conditions.heightMax ?? 0}
             onChange={(event) => {
               const next = Number(event.target.value);
@@ -329,13 +369,15 @@ export function FilterPanel({
           >
             {HEIGHT_MAX_OPTIONS.map((value) => (
               <option key={value} value={value}>
-                {heightMaxOptionLabel(value)}
+                {lang === "en" ? (value === 0 ? "No upper limit" : `under ${value}cm`) : heightMaxOptionLabel(value)}
               </option>
             ))}
           </select>
         </div>
         <p className="field-note">
-          身長は2024年の平均値と標準偏差から正規分布を仮定して範囲に入る割合を出した参考値です。実測の分布ではなく、年収との相関も考えていません。
+          {lang === "en"
+            ? "Height uses a normal distribution with the 2024 mean and standard deviation. It is a rough assumption, not an observed distribution, and ignores correlation with income."
+            : "身長は2024年の平均値と標準偏差から正規分布を仮定して範囲に入る割合を出した参考値です。実測の分布ではなく、年収との相関も考えていません。"}
         </p>
       </fieldset>
     </section>

@@ -4,7 +4,9 @@ import { computeEstimate } from "../engine/estimate";
 import { ALL_AXES, AXIS_LABEL, relaxCandidates, solveTarget, type AxisKey } from "../engine/candidates";
 import { paretoRelaxations, planRelaxations } from "../engine/relax";
 import { formatEstimatedCount } from "../engine/format";
+import { translateEngineLabel } from "../engine/labels";
 import { ReportSection } from "./ReportSection";
+import { useI18n } from "../i18n";
 
 interface Props {
   dataset: Dataset;
@@ -13,12 +15,32 @@ interface Props {
   onSave: (next: Conditions) => void;
 }
 
+const AXIS_EN: Record<AxisKey, string> = {
+  age: "Age",
+  income: "Income",
+  height: "Height",
+  marital: "Marital status",
+  prefecture: "Location",
+};
+
 export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
+  const { lang, tr } = useI18n();
   const [target, setTarget] = useState("500000");
   const [axes, setAxes] = useState<AxisKey[]>(ALL_AXES);
   const [solved, setSolved] = useState<ReturnType<typeof solveTarget> | null>(null);
   const [plan, setPlan] = useState<ReturnType<typeof planRelaxations> | null>(null);
   const [pareto, setPareto] = useState<ReturnType<typeof paretoRelaxations> | null>(null);
+
+  const label = (text: string) => (lang === "en" ? translateEngineLabel(text) : text);
+  const axisLabel = (axis: AxisKey) => (lang === "en" ? AXIS_EN[axis] : tr(AXIS_LABEL[axis]));
+  const people = (count: number) =>
+    lang === "en" ? `${Math.round(count).toLocaleString("en-US")} people` : `${formatEstimatedCount(count)}人`;
+  const targetNumber = () =>
+    lang === "en" ? Number(target).toLocaleString("en-US") : Number(target).toLocaleString("ja-JP");
+  const costNote =
+    lang === "en"
+      ? "Cost: 1 year of age = 1, ¥1M of income = 1, 5cm of height = 1, broadening marital status = 2, widening to all Japan = 3."
+      : "コストは年齢1歳=1、年収100万円=1、身長5cm=1、婚姻歴の拡大=2、全国化=3。";
 
   const relaxed = useMemo(() => {
     return relaxCandidates(conditions, axes).map((candidate) => {
@@ -57,21 +79,27 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
   };
 
   return (
-    <ReportSection headingId="analysis-heading" title="条件をゆるめる・逆算する" defaultOpenWide>
-        <p className="report-lede">
-          どの条件が効いているかを確かめ、目標の人数から条件を探せます。
-        </p>
+    <ReportSection
+      headingId="analysis-heading"
+      title={lang === "en" ? "Relax or reverse-engineer filters" : "条件をゆるめる・逆算する"}
+      defaultOpenWide
+    >
+      <p className="report-lede">
+        {lang === "en"
+          ? "See which filter matters, and search filters backwards from a target count."
+          : "どの条件が効いているかを確かめ、目標の人数から条件を探せます。"}
+      </p>
 
-      <h3 className="report-subhead">1段階だけゆるめる</h3>
+      <h3 className="report-subhead">{lang === "en" ? "Relax one filter" : "1段階だけゆるめる"}</h3>
       <div className="table-scroll">
         <table className="data-table text-first relax-table">
           <thead>
             <tr>
-              <th scope="col">変更</th>
-              <th scope="col">人数</th>
-              <th scope="col">増加</th>
-              <th scope="col">倍率</th>
-              <th scope="col">操作</th>
+              <th scope="col">{lang === "en" ? "Change" : "変更"}</th>
+              <th scope="col">{lang === "en" ? "People" : "人数"}</th>
+              <th scope="col">{lang === "en" ? "Increase" : "増加"}</th>
+              <th scope="col">{tr("倍率")}</th>
+              <th scope="col">{tr("操作")}</th>
             </tr>
           </thead>
           <tbody>
@@ -80,32 +108,47 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
               const delta = estimate.complete ? estimate.matched - current.matched : 0;
               return (
                 <tr key={candidate.id}>
-                  <td data-label="変更">{change.label}</td>
-                  <td data-label="人数">{estimate.complete ? `${formatEstimatedCount(estimate.matched)}人` : "算出不可"}</td>
-                  <td data-label="増加" className={delta > 0 ? "delta-up" : undefined}>
-                    {estimate.complete ? `+${formatEstimatedCount(delta)}人` : "—"}
+                  <td data-label={lang === "en" ? "Change" : "変更"}>{label(change.label)}</td>
+                  <td data-label={lang === "en" ? "People" : "人数"}>
+                    {estimate.complete ? people(estimate.matched) : tr("算出不可")}
                   </td>
-                  <td data-label="倍率">
-                    {estimate.complete && current.matched > 0
-                      ? `${(estimate.matched / current.matched).toFixed(1)}倍`
+                  <td
+                    data-label={lang === "en" ? "Increase" : "増加"}
+                    className={delta > 0 ? "delta-up" : undefined}
+                  >
+                    {estimate.complete
+                      ? `+${lang === "en" ? Math.round(delta).toLocaleString("en-US") : formatEstimatedCount(delta)}${lang === "en" ? " people" : "人"}`
                       : "—"}
                   </td>
-                  <td data-label="操作">
+                  <td data-label={tr("倍率")}>
+                    {estimate.complete && current.matched > 0
+                      ? `${(estimate.matched / current.matched).toFixed(1)}${lang === "en" ? "×" : "倍"}`
+                      : "—"}
+                  </td>
+                  <td data-label={tr("操作")}>
                     <button
                       type="button"
                       className="ghost-button"
                       onClick={() => onApply(candidate.conditions)}
-                      aria-label={`${change.label}を適用`}
+                      aria-label={
+                        lang === "en"
+                          ? `Apply ${label(change.label)}`
+                          : `${change.label}を適用`
+                      }
                     >
-                      適用
+                      {lang === "en" ? "Apply" : "適用"}
                     </button>
                     <button
                       type="button"
                       className="icon-button"
                       onClick={() => onSave(candidate.conditions)}
-                      aria-label={`${change.label}を比較に保存`}
+                      aria-label={
+                        lang === "en"
+                          ? `Save ${label(change.label)} for comparison`
+                          : `${change.label}を比較に保存`
+                      }
                     >
-                      ＋保存
+                      {lang === "en" ? "+ Save" : "＋保存"}
                     </button>
                   </td>
                 </tr>
@@ -115,13 +158,15 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
         </table>
       </div>
       <p className="note">
-        1回につき1つの条件だけを動かしています。条件どうしは独立ではないため、複数動かしたときの増加はこの表の合計にはなりません。
+        {lang === "en"
+          ? "Each row changes one filter. Filters are not independent, so the combined effect of several changes is not the sum of this table."
+          : "1回につき1つの条件だけを動かしています。条件どうしは独立ではないため、複数動かしたときの増加はこの表の合計にはなりません。"}
       </p>
 
-      <h3 className="report-subhead">目標の人数から逆算する</h3>
+      <h3 className="report-subhead">{lang === "en" ? "Search backwards from a target" : "目標の人数から逆算する"}</h3>
       <div className="solver-controls">
         <label className="field">
-          <span className="field-label">目標の人数</span>
+          <span className="field-label">{lang === "en" ? "Target people" : "目標の人数"}</span>
           <input
             type="number"
             inputMode="numeric"
@@ -135,7 +180,9 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
           />
         </label>
         <fieldset className="field">
-          <legend className="field-label">動かしてよい条件</legend>
+          <legend className="field-label">
+            {lang === "en" ? "Filters you allow to change" : "動かしてよい条件"}
+          </legend>
           <div className="check-grid">
             {ALL_AXES.map((axis) => (
               <label key={axis}>
@@ -144,20 +191,20 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
                   checked={axes.includes(axis)}
                   onChange={() => toggleAxis(axis)}
                 />
-                {AXIS_LABEL[axis]}
+                {axisLabel(axis)}
               </label>
             ))}
           </div>
         </fieldset>
         <div className="export-actions">
           <button type="button" className="button primary" onClick={runSolver} disabled={axes.length === 0}>
-            条件を探す
+            {lang === "en" ? "Find filters" : "条件を探す"}
           </button>
           <button type="button" className="ghost-button" onClick={runPlan}>
-            変更コストの小さい順に組み合わせる
+            {lang === "en" ? "Combine changes by lowest cost" : "変更コストの小さい順に組み合わせる"}
           </button>
           <button type="button" className="ghost-button" onClick={runPareto} disabled={axes.length === 0}>
-            コストと人数の両方で見る（Pareto）
+            {lang === "en" ? "Cost vs people (Pareto)" : "コストと人数の両方で見る（Pareto）"}
           </button>
         </div>
       </div>
@@ -166,19 +213,27 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
         <div className="solver-result" role="status">
           <p className="solver-status">
             {plan.reached
-              ? `目標に届くまで、変更コストの合計 ${plan.totalCost} で届きます。`
-              : plan.reason ?? "目標に届きませんでした。"}
+              ? lang === "en"
+                ? `Reaches the target with a total change cost of ${plan.totalCost}.`
+                : `目標に届くまで、変更コストの合計 ${plan.totalCost} で届きます。`
+              : label(plan.reason ?? (lang === "en" ? "The target was not reached." : "目標に届きませんでした。"))}
           </p>
           <p className="note">
-            目標: {Number(target).toLocaleString("ja-JP")}人 / 到達: {formatEstimatedCount(plan.finalMatched)}人
-            （コストは年齢1歳=1、年収100万円=1、身長5cm=1、婚姻歴の拡大=2、全国化=3）
+            {lang === "en"
+              ? `Target: ${targetNumber()} people / reached: ${people(plan.finalMatched)}. ${costNote}`
+              : `目標: ${targetNumber()}人 / 到達: ${formatEstimatedCount(plan.finalMatched)}人（${costNote}`}
+            {lang === "en" ? "" : "）"}
           </p>
           {plan.steps.length > 0 ? (
             <ol className="plan-steps">
               {plan.steps.map((step, index) => (
                 <li key={`${step.label}-${index}`}>
-                  {step.detail}（+{formatEstimatedCount(step.matched - step.matchedBefore)}人 →{" "}
-                  {formatEstimatedCount(step.matched)}人）
+                  {label(step.detail)}（+
+                  {lang === "en"
+                    ? Math.round(step.matched - step.matchedBefore).toLocaleString("en-US")
+                    : formatEstimatedCount(step.matched - step.matchedBefore)}
+                  {lang === "en" ? " people → " : "人 → "}
+                  {people(step.matched)}）
                 </li>
               ))}
             </ol>
@@ -189,7 +244,7 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
               className="ghost-button"
               onClick={() => onApply(plan.steps[plan.steps.length - 1].conditions)}
             >
-              この計画を適用する
+              {lang === "en" ? "Apply this plan" : "この計画を適用する"}
             </button>
           ) : null}
         </div>
@@ -199,43 +254,56 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
         <div className="solver-result" role="status">
           <p className="solver-status">
             {!pareto.available
-              ? (pareto.reason ?? "案を出せませんでした。")
+              ? label(pareto.reason ?? (lang === "en" ? "No plan found." : "案を出せませんでした。"))
               : pareto.points.length === 0
-                ? (pareto.reason ?? "条件をゆるめても人数は増えませんでした。")
+                ? label(pareto.reason ?? (lang === "en" ? "Relaxing does not increase the count." : "条件をゆるめても人数は増えませんでした。"))
                 : pareto.reached
-                  ? `目標に届く案が ${pareto.points.filter((point) => point.matched >= pareto.target).length} 件あります。`
-                  : "探索した範囲では目標に届きませんでした。"}
+                  ? lang === "en"
+                    ? `${pareto.points.filter((point) => point.matched >= pareto.target).length} plans reach the target.`
+                    : `目標に届く案が ${pareto.points.filter((point) => point.matched >= pareto.target).length} 件あります。`
+                  : lang === "en"
+                    ? "The searched range does not reach the target."
+                    : "探索した範囲では目標に届きませんでした。"}
           </p>
           <p className="note">
-            探索: {pareto.evaluated}通り
-            {pareto.truncated ? "（上限に達したため打ち切り）" : ""}。コストは年齢1歳=1、年収100万円=1、身長5cm=1、婚姻歴の拡大=2、全国化=3。
+            {lang === "en"
+              ? `Searched: ${pareto.evaluated} combinations${pareto.truncated ? " (stopped at the limit)" : ""}. ${costNote}`
+              : `探索: ${pareto.evaluated}通り${pareto.truncated ? "（上限に達したため打ち切り）" : ""}。${costNote}`}
           </p>
           {pareto.points.length > 0 ? (
             <div className="table-scroll">
               <table className="data-table text-first relax-table">
                 <thead>
                   <tr>
-                    <th scope="col">変更の組み合わせ</th>
-                    <th scope="col">コスト</th>
-                    <th scope="col">人数</th>
-                    <th scope="col">母数</th>
-                    <th scope="col">操作</th>
+                    <th scope="col">{lang === "en" ? "Combined changes" : "変更の組み合わせ"}</th>
+                    <th scope="col">{lang === "en" ? "Cost" : "コスト"}</th>
+                    <th scope="col">{lang === "en" ? "People" : "人数"}</th>
+                    <th scope="col">{tr("母数")}</th>
+                    <th scope="col">{tr("操作")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pareto.points.map((point, index) => (
                     <tr key={`pareto-${index}`}>
-                      <td data-label="変更の組み合わせ">
+                      <td data-label={lang === "en" ? "Combined changes" : "変更の組み合わせ"}>
                         <span className="scenario-conditions">
-                          {point.changes.join(" / ")}
+                          {point.changes.map((change) => label(change)).join(" / ")}
                         </span>
                       </td>
-                      <td data-label="コスト">{point.cost}</td>
-                      <td data-label="人数">{formatEstimatedCount(point.matched)}人</td>
-                      <td data-label="母数">{point.changesBase ? "変わる" : "変わらない"}</td>
-                      <td data-label="操作">
+                      <td data-label={lang === "en" ? "Cost" : "コスト"}>{point.cost}</td>
+                      <td data-label={lang === "en" ? "People" : "人数"}>{people(point.matched)}</td>
+                      <td data-label={tr("母数")}>
+                        {point.changesBase
+                          ? lang === "en"
+                            ? "changes"
+                            : "変わる"
+                          : lang === "en"
+                            ? "unchanged"
+                            : "変わらない"}
+                      </td>
+                      <td data-label={tr("操作")}>
                         <button type="button" className="ghost-button" onClick={() => onApply(point.conditions)}>
-                          適用
+                          {lang === "en" ? "Apply" : "適用"}
                         </button>
                       </td>
                     </tr>
@@ -249,42 +317,50 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
 
       {solved ? (
         <div className="solver-result" role="status">
-          <p className="solver-status">{solved.note}</p>
+          <p className="solver-status">{label(solved.note)}</p>
           <p className="note">
-            いまの条件: {current.complete ? `${formatEstimatedCount(current.matched)}人` : "算出不可"} / 目標:{" "}
-            {Number(target).toLocaleString("ja-JP")}人
-            {solved.maxReachable !== null ? ` / 到達できた最大: ${formatEstimatedCount(solved.maxReachable)}人` : ""}
+            {lang === "en" ? "Current filters: " : "いまの条件: "}
+            {current.complete ? people(current.matched) : tr("算出不可")}
+            {lang === "en" ? ` / target: ${targetNumber()} people` : ` / 目標: ${targetNumber()}人`}
+            {solved.maxReachable !== null
+              ? lang === "en"
+                ? ` / max reached: ${people(solved.maxReachable)}`
+                : ` / 到達できた最大: ${formatEstimatedCount(solved.maxReachable)}人`
+              : ""}
           </p>
           {solved.candidates.length > 0 ? (
             <div className="table-scroll">
               <table className="data-table text-first relax-table">
                 <thead>
                   <tr>
-                    <th scope="col">変更する条件</th>
-                    <th scope="col">変更内容</th>
-                    <th scope="col">人数</th>
-                    <th scope="col">操作</th>
+                    <th scope="col">{lang === "en" ? "Filters to change" : "変更する条件"}</th>
+                    <th scope="col">{lang === "en" ? "Change" : "変更内容"}</th>
+                    <th scope="col">{lang === "en" ? "People" : "人数"}</th>
+                    <th scope="col">{tr("操作")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {solved.candidates.map((candidate, index) => (
                     <tr key={`${candidate.axes.join("-")}-${index}`}>
-                      <td>{candidate.axes.map((axis) => AXIS_LABEL[axis]).join("・")}</td>
+                      <td>{candidate.axes.map((axis) => axisLabel(axis)).join(lang === "en" ? ", " : "・")}</td>
                       <td>
                         {candidate.changes.map((change) => (
                           <span className="scenario-conditions" key={`${change.axis}-${change.field}`}>
-                            {change.label}
+                            {label(change.label)}
                           </span>
                         ))}
                       </td>
-                      <td>{formatEstimatedCount(candidate.estimate.matched)}人</td>
+                      <td>
+                        {people(candidate.estimate.matched)}
+                        <span className="visually-hidden"> </span>
+                      </td>
                       <td>
                         <button
                           type="button"
                           className="ghost-button"
                           onClick={() => onApply(candidate.conditions)}
                         >
-                          適用
+                          {lang === "en" ? "Apply" : "適用"}
                         </button>
                       </td>
                     </tr>
@@ -297,9 +373,9 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
       ) : null}
 
       <p className="note">
-        逆算は、いま選んでいる選択肢の範囲で1〜2段階だけ動かして探します。見つかった条件は「変更する条件が少ない順」に並べており、
-        候補どうしの優劣や結婚の可能性を示すものではありません。Pareto の表は、変更コストと人数の両方で「これ以上良くならない」案だけを、
-        安い順に並べています。年齢や地域を動かす案は推計の母数が変わるため「母数が変わる」と表示し、時系列比較の対象外です。
+        {lang === "en"
+          ? "The search moves one or two steps within the options currently selected. Results are sorted by the number of changed filters; they are not a ranking of the options or a statement about anyone's chances of marriage. The Pareto table lists changes that cannot be improved on both cost and count, sorted by cost. Moving age or location changes the base population, so those rows say “changes” and are excluded from time-series comparisons."
+          : "逆算は、いま選んでいる選択肢の範囲で1〜2段階だけ動かして探します。見つかった条件は「変更する条件が少ない順」に並べており、候補どうしの優劣や結婚の可能性を示すものではありません。Pareto の表は、変更コストと人数の両方で「これ以上良くならない」案だけを、安い順に並べています。年齢や地域を動かす案は推計の母数が変わるため「母数が変わる」と表示し、時系列比較の対象外です。"}
       </p>
     </ReportSection>
   );

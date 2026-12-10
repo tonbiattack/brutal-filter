@@ -1,5 +1,6 @@
 import { MUTUAL_MATCHING_STUDY, RESEARCH_SOURCES } from "../data/research";
 import { firstMarriageProjection } from "../engine/firstMarriage";
+import { useI18n } from "../i18n";
 import { formatPercentage } from "../engine/format";
 import type { SelfProfile } from "../engine/simulator";
 import type { Estimate } from "../engine/types";
@@ -16,6 +17,8 @@ function statusClass(status: "採用" | "参考" | "不採用"): string {
 }
 
 export function ResearchPanel({ self, partnerEstimate }: ResearchPanelProps) {
+  const { lang } = useI18n();
+  const en = lang === "en";
   const projection = firstMarriageProjection(self.sex, self.age);
   const study = MUTUAL_MATCHING_STUDY;
   const hopeRate =
@@ -24,9 +27,11 @@ export function ResearchPanel({ self, partnerEstimate }: ResearchPanelProps) {
   return (
     <section className="research-panel" aria-labelledby="research-heading">
       <div className="research-head">
-        <h2 id="research-heading">研究に基づく参考値</h2>
+        <h2 id="research-heading">{en ? "Reference values from research" : "研究に基づく参考値"}</h2>
         <p>
-          公表資料から転記・計算した参考値です。個人の結婚確率や、特定の相手との成立確率ではありません。
+          {en
+            ? "Reference values transcribed and computed from published sources. They are not an individual probability of marriage or of a match with a specific person. The detailed notes below are in Japanese."
+            : "公表資料から転記・計算した参考値です。個人の結婚確率や、特定の相手との成立確率ではありません。"}
         </p>
       </div>
 

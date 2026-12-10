@@ -32,6 +32,7 @@ import {
 import type { PosterTheme } from "../engine/poster";
 import { currentUrl } from "../engine/url";
 import type { Conditions, Dataset } from "../engine/types";
+import { useI18n } from "../i18n";
 import { FilterPanel } from "./FilterPanel";
 import { ResultCard } from "./ResultCard";
 import { ResearchPanel } from "./ResearchPanel";
@@ -63,6 +64,17 @@ const KIND_LABEL: Record<string, string> = {
   assumed: "仮定（正規近似）",
   unavailable: "算出不可",
   unspecified: "未指定",
+};
+const KIND_LABEL_EN: Record<string, string> = {
+  measured: "measured",
+  assumed: "assumed (normal approx.)",
+  unavailable: "unavailable",
+  unspecified: "not specified",
+};
+const SELF_MARITAL_EN: Record<string, string> = {
+  never: "Never married",
+  divorced: "Divorced",
+  widowed: "Widowed",
 };
 
 function yearOptions(): number[] {
@@ -96,6 +108,8 @@ export function SimulatorPanel({
   onPartnerReset,
   addScenario,
 }: Props) {
+  const { lang, tr, pref, fmtInt } = useI18n();
+  const en = lang === "en";
   const [probabilityText, setProbabilityText] = useState(() =>
     toPercentText(meetup.probabilityPerCandidate),
   );
@@ -150,7 +164,7 @@ export function SimulatorPanel({
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      window.prompt("このURLをコピーしてください", text);
+      window.prompt(en ? "Copy this URL" : "このURLをコピーしてください", text);
     }
     onDone();
   };
@@ -258,9 +272,17 @@ export function SimulatorPanel({
     const text = toMarkdown(payload());
     try {
       await navigator.clipboard.writeText(text);
-      setExportStatus("Markdown をコピーしました（自分の条件を含みます）");
+      setExportStatus(
+        en
+          ? "Markdown copied (includes your attributes)"
+          : "Markdown をコピーしました（自分の条件を含みます）",
+      );
     } catch {
-      setExportStatus("コピーできませんでした。ダウンロードをお試しください。");
+      setExportStatus(
+        en
+          ? "Could not copy. Try downloading instead."
+          : "コピーできませんでした。ダウンロードをお試しください。",
+      );
     }
   };
 
@@ -271,7 +293,11 @@ export function SimulatorPanel({
     } else {
       downloadText("brutal-filter-simulator.json", toJson(data), "application/json");
     }
-    setExportStatus("ファイルを保存しました（自分の条件を含みます）");
+    setExportStatus(
+      en
+        ? "File saved (includes your attributes)"
+        : "ファイルを保存しました（自分の条件を含みます）",
+    );
   };
 
   const resetSelf = () =>
@@ -285,22 +311,30 @@ export function SimulatorPanel({
       months: null,
     });
 
+  const kindLabel = (kind: string) => (en ? KIND_LABEL_EN[kind] ?? kind : KIND_LABEL[kind] ?? kind);
+  const optionMarital = (choice: { value: string; label: string }) =>
+    en ? SELF_MARITAL_EN[choice.value] ?? choice.label : choice.label;
+  const incomeOption = (value: number) =>
+    en ? `¥${(value / 100).toFixed(value % 100 === 0 ? 0 : 1)}M` : `${value.toLocaleString("ja-JP")}万円`;
+
   return (
     <section className="report simulator" aria-labelledby="sim-heading">
       <LiveBar estimate={partnerEstimate} />
       <div className="report-head">
-        <h2 id="sim-heading">婚活シミュレーター</h2>
+        <h2 id="sim-heading">{en ? "Marriage simulator" : "婚活シミュレーター"}</h2>
         <p className="report-lede">
-          社会人になってから、交際相手・配偶者のいない状態で新しく相手を探す場合を想定した参考画面です。
-          性別と年齢だけが必須で、ほかの項目は未指定のままでも使えます。入力内容はこのブラウザの中だけで計算し、
-          共有URLには自分の条件も含まれます（外すこともできます）。共有画像には入れません。
+          {en
+            ? "A reference view for looking for a partner after starting work, as someone without a partner or spouse. Only sex and age are required; other fields can stay blank. Inputs are calculated in this browser only, and the share URL includes your attributes (you can exclude them). Shared images never include them."
+            : "社会人になってから、交際相手・配偶者のいない状態で新しく相手を探す場合を想定した参考画面です。性別と年齢だけが必須で、ほかの項目は未指定のままでも使えます。入力内容はこのブラウザの中だけで計算し、共有URLには自分の条件も含まれます（外すこともできます）。共有画像には入れません。"}
         </p>
       </div>
 
       <div className="url-state">
         <p>
           <span className="url-state-label">URL</span>
-          相手の条件は変更すると自動でURLに反映されます。自分の条件と出会いの設定もURLに含めます（下のスイッチで外せます）。
+          {en
+            ? "Partner filters are added to the URL automatically. Your attributes and meeting settings are also included (turn the switch below off to exclude them)."
+            : "相手の条件は変更すると自動でURLに反映されます。自分の条件と出会いの設定もURLに含めます（下のスイッチで外せます）。"}
         </p>
         <label className="field field-check">
           <input
@@ -308,91 +342,95 @@ export function SimulatorPanel({
             checked={includeSelf}
             onChange={(event) => onIncludeSelfChange(event.target.checked)}
           />
-          <span>自分の条件と出会いの設定もURLに含める（既定でオン）</span>
+          <span>
+            {en
+              ? "Include my attributes and meeting settings in the URL (on by default)"
+              : "自分の条件と出会いの設定もURLに含める（既定でオン）"}
+          </span>
         </label>
       </div>
 
       <div className="sim-layout">
         <form className="sim-self" aria-labelledby="sim-self-heading">
-          <h3 id="sim-self-heading">あなたの条件</h3>
+          <h3 id="sim-self-heading">{en ? "Your attributes" : "あなたの条件"}</h3>
 
           <div className="sim-grid">
             <label className="field">
-              <span className="field-label">性別（必須）</span>
+              <span className="field-label">{en ? "Sex (required)" : "性別（必須）"}</span>
               <select
-                aria-label="自分の性別"
+                aria-label={en ? "Your sex" : "自分の性別"}
                 value={self.sex}
                 onChange={(event) => update({ sex: event.target.value as SelfProfile["sex"] })}
               >
-                <option value="male">男性</option>
-                <option value="female">女性</option>
+                <option value="male">{en ? "Male" : "男性"}</option>
+                <option value="female">{en ? "Female" : "女性"}</option>
               </select>
             </label>
 
             <label className="field">
-              <span className="field-label">年齢（必須）</span>
+              <span className="field-label">{en ? "Age (required)" : "年齢（必須）"}</span>
               <select
-                aria-label="自分の年齢"
+                aria-label={en ? "Your age" : "自分の年齢"}
                 value={self.age}
                 onChange={(event) => update({ age: Number(event.target.value) })}
               >
                 {yearOptions().map((age) => (
                   <option key={age} value={age}>
-                    {age}歳
+                    {en ? String(age) : `${age}歳`}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="field">
-              <span className="field-label">居住都道府県</span>
+              <span className="field-label">{en ? "Prefecture" : "居住都道府県"}</span>
               <select
-                aria-label="自分の居住都道府県"
+                aria-label={en ? "Your prefecture" : "自分の居住都道府県"}
                 value={self.prefecture ?? ""}
                 onChange={(event) =>
                   update({ prefecture: event.target.value === "" ? null : event.target.value })
                 }
               >
-                <option value="">未指定（全国の統計）</option>
+                <option value="">{en ? "Not specified (national statistics)" : "未指定（全国の統計）"}</option>
                 {prefectures
                   .filter((prefecture) => prefecture.code !== "00000")
                   .map((prefecture) => (
                     <option key={prefecture.code} value={prefecture.code}>
-                      {prefecture.label}
+                      {pref(prefecture.code)}
                     </option>
                   ))}
               </select>
             </label>
 
             <label className="field">
-              <span className="field-label">年収</span>
+              <span className="field-label">{en ? "Income" : "年収"}</span>
               <select
-                aria-label="自分の年収"
+                aria-label={en ? "Your income" : "自分の年収"}
                 value={self.income === null ? "" : String(self.income)}
                 onChange={(event) =>
                   update({ income: event.target.value === "" ? null : Number(event.target.value) })
                 }
               >
-                <option value="">未指定</option>
-                <option value="0">収入なし</option>
+                <option value="">{en ? "Not specified" : "未指定"}</option>
+                <option value="0">{en ? "No income" : "収入なし"}</option>
                 {SELF_INCOME_CHOICES.map((value) => (
                   <option key={value} value={value}>
-                    {value.toLocaleString("ja-JP")}万円
+                    {incomeOption(value)}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="field">
-              <span className="field-label">身長</span>
+              <span className="field-label">{en ? "Height" : "身長"}</span>
               <select
-                aria-label="自分の身長"
+                aria-label={en ? "Your height" : "自分の身長"}
                 value={self.height === null ? "" : String(self.height)}
                 onChange={(event) =>
                   update({ height: event.target.value === "" ? null : Number(event.target.value) })
                 }
               >
-                <option value="">未指定</option>
+                <option value="">{en ? "Not specified" : "未指定"}</option>
                 {HEIGHT_CHOICES.map((value) => (
                   <option key={value} value={value}>
                     {value}cm
@@ -402,9 +440,9 @@ export function SimulatorPanel({
             </label>
 
             <label className="field">
-              <span className="field-label">婚姻歴</span>
+              <span className="field-label">{en ? "Marital status" : "婚姻歴"}</span>
               <select
-                aria-label="自分の婚姻歴"
+                aria-label={en ? "Your marital status" : "自分の婚姻歴"}
                 value={self.marital ?? ""}
                 onChange={(event) =>
                   update({
@@ -413,28 +451,28 @@ export function SimulatorPanel({
                   })
                 }
               >
-                <option value="">未指定</option>
+                <option value="">{en ? "Not specified" : "未指定"}</option>
                 {SELF_MARITAL_CHOICES.map((choice) => (
                   <option key={choice.value} value={choice.value}>
-                    {choice.label}
+                    {optionMarital(choice)}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="field">
-              <span className="field-label">婚活期間</span>
+              <span className="field-label">{en ? "Search period" : "婚活期間"}</span>
               <select
-                aria-label="婚活期間"
+                aria-label={en ? "Search period" : "婚活期間"}
                 value={self.months === null ? "" : String(self.months)}
                 onChange={(event) =>
                   update({ months: event.target.value === "" ? null : Number(event.target.value) })
                 }
               >
-                <option value="">未設定</option>
+                <option value="">{en ? "Not set" : "未設定"}</option>
                 {MONTH_OPTIONS.map((months) => (
                   <option key={months} value={months}>
-                    {months === 0 ? "0か月" : `${months}か月`}
+                    {en ? `${months} months` : months === 0 ? "0か月" : `${months}か月`}
                   </option>
                 ))}
               </select>
@@ -442,15 +480,18 @@ export function SimulatorPanel({
           </div>
 
           <button type="button" className="text-button" onClick={resetSelf}>
-            任意項目をすべて未指定に戻す
+            {en ? "Reset optional fields" : "任意項目をすべて未指定に戻す"}
           </button>
 
           <p className="field-note">
-            婚姻歴の「未婚」は、一度も結婚していない状態を指します。未指定の項目は 0 や平均値で埋めません。
-            入力内容は保存されません（再読み込みで消えます）。
+            {en
+              ? "“Never married” means never married. Unspecified fields are not filled with 0 or the average. Inputs are not saved (they disappear on reload)."
+              : "婚姻歴の「未婚」は、一度も結婚していない状態を指します。未指定の項目は 0 や平均値で埋めません。入力内容は保存されません（再読み込みで消えます）。"}
           </p>
           <p className="sim-boundary">
-            婚活の対象は配偶者のいない人に限るため、相手の条件から「有配偶」は外しています。自分が有配偶の場合はこの画面の対象外です。
+            {en
+              ? "Because the search targets single people, “married” is excluded from partner filters. If you are married, this screen does not apply to you."
+              : "婚活の対象は配偶者のいない人に限るため、相手の条件から「有配偶」は外しています。自分が有配偶の場合はこの画面の対象外です。"}
           </p>
         </form>
 
@@ -459,7 +500,7 @@ export function SimulatorPanel({
             conditions={partner}
             onChange={onPartnerChange}
             onReset={onPartnerReset}
-            title="相手の希望条件"
+            title={en ? "Partner preferences" : "相手の希望条件"}
             headingId="sim-filters-heading"
             excludeMarried
           />
@@ -474,52 +515,74 @@ export function SimulatorPanel({
           copied={copiedPartner}
           onCopyUrl={() => void copyPartnerUrl()}
           onDownloadPoster={() => addScenario(partner)}
-          primaryLabel="比較に追加"
+          primaryLabel={en ? "Add to comparison" : "比較に追加"}
         />
         <p className="field-note">
-          ここでの URL は相手の希望条件だけを含みます（自分の属性は含みません）。「比較に追加」は相手の条件を比較用に保存します。
+          {en
+            ? "The URL here includes partner filters only (not your attributes). “Add to comparison” saves the partner filters for comparison."
+            : "ここでの URL は相手の希望条件だけを含みます（自分の属性は含みません）。「比較に追加」は相手の条件を比較用に保存します。"}
         </p>
       </div>
 
-      <h3 className="report-subhead">統計の上でのあなたの位置</h3>
-      <div className="position-grid">
+      <h3 className="report-subhead">{en ? "Where you stand statistically" : "統計の上でのあなたの位置"}</h3>
+      {en ? (
+        <p className="field-note">
+          Statistical detail text in this section is provided in Japanese only.
+        </p>
+      ) : null}
+      <div className="position-grid" lang={en ? "ja" : undefined}>
         <article className="position-card">
           <p className="position-eyebrow">
-            年収<span className={`kind kind-${income.kind}`}>{KIND_LABEL[income.kind]}</span>
+            {en ? "Income" : "年収"}
+            <span className={`kind kind-${income.kind}`}>{kindLabel(income.kind)}</span>
           </p>
           <p className="position-headline">{income.headline}</p>
           <p className="position-detail">{income.detail}</p>
           {income.reason ? <p className="position-reason">{income.reason}</p> : null}
           {income.denominator !== "—" ? (
-            <p className="position-meta">分母: {income.denominator}</p>
+            <p className="position-meta">
+              {en ? "Denominator" : "分母"}: {income.denominator}
+            </p>
           ) : null}
-          {income.source !== "—" ? <p className="position-meta">出典: {income.source}</p> : null}
+          {income.source !== "—" ? (
+            <p className="position-meta">
+              {en ? "Source" : "出典"}: {income.source}
+            </p>
+          ) : null}
         </article>
 
         <article className="position-card">
           <p className="position-eyebrow">
-            身長<span className={`kind kind-${height.kind}`}>{KIND_LABEL[height.kind]}</span>
+            {en ? "Height" : "身長"}
+            <span className={`kind kind-${height.kind}`}>{kindLabel(height.kind)}</span>
           </p>
           <p className="position-headline">{height.headline}</p>
           <p className="position-detail">{height.detail}</p>
           {height.reason ? <p className="position-reason">{height.reason}</p> : null}
-          {height.source !== "—" ? <p className="position-meta">出典: {height.source}</p> : null}
+          {height.source !== "—" ? (
+            <p className="position-meta">
+              {en ? "Source" : "出典"}: {height.source}
+            </p>
+          ) : null}
         </article>
 
         <article className="position-card">
           <p className="position-eyebrow">
-            同年代の未婚率<span className="kind kind-measured">実測</span>
+            {en ? "Never-married share, same age" : "同年代の未婚率"}
+            <span className="kind kind-measured">{en ? "measured" : "実測"}</span>
           </p>
           <p className="position-headline">
-            {never.available && never.share !== null ? formatPercentage(never.share * 100) : "算出不可"}
+            {never.available && never.share !== null ? formatPercentage(never.share * 100) : tr("算出不可")}
           </p>
           <p className="position-detail">
-            {self.prefecture ? "同じ都道府県" : "全国"}・同性・同じ年齢階級の人口のうち、未婚の人の割合です。
-            「相手がいない」「結婚する気がない」とは限りません。
+            {en
+              ? "Share of never-married people among the same sex and age class in the same prefecture (or nationally). It does not mean they have no partner or do not want to marry."
+              : "同じ都道府県・同性・同じ年齢階級の人口のうち、未婚の人の割合です。「相手がいない」「結婚する気がない」とは限りません。"}
           </p>
           {never.available ? (
             <p className="position-meta">
-              母数: {formatJapaneseCount(never.base)}人（令和2年国勢調査 第5表・{self.prefecture ? "都道府県" : "全国"}）
+              {en ? "Base" : "母数"}: {en ? fmtInt(never.base) : formatJapaneseCount(never.base)}
+              {en ? " people" : "人"}
             </p>
           ) : (
             <p className="position-reason">{never.reason}</p>
@@ -527,31 +590,36 @@ export function SimulatorPanel({
         </article>
       </div>
       <p className="field-note">
-        これらは分布の上での位置であって、個人の魅力・選ばれやすさ・結婚できる確率ではありません。
-        年収は有業者の所得階級が判明している人の分布、身長は平均と標準偏差からの正規近似です。
-        未指定の項目は分析せず、0 として扱いません。
+        {en
+          ? "These are positions within a distribution, not a person's attractiveness, desirability, or chance of marrying. Income uses the income-class distribution of employed people; height uses a normal approximation from mean and standard deviation. Unspecified fields are not analysed or treated as zero."
+          : "これらは分布の上での位置であって、個人の魅力・選ばれやすさ・結婚できる確率ではありません。年収は有業者の所得階級が判明している人の分布、身長は平均と標準偏差からの正規近似です。未指定の項目は分析せず、0 として扱いません。"}
       </p>
 
-      <h3 className="report-subhead">参考情報</h3>
-      <ul className="reference-list">
+      <h3 className="report-subhead">{en ? "Reference" : "参考情報"}</h3>
+      <ul className="reference-list" lang={en ? "ja" : undefined}>
         {REFERENCE_ITEMS.map((item) => (
           <li key={item.id}>
             <p className="reference-title">
               {item.title}
-              <span className={`kind kind-${item.status}`}>算出不可</span>
+              <span className={`kind kind-${item.status}`}>{kindLabel(item.status)}</span>
             </p>
             <p className="position-detail">{item.detail}</p>
             <p className="position-meta">
-              出典: <a href={item.url} target="_blank" rel="noreferrer noopener">{item.source}</a>
+              {en ? "Source" : "出典"}:{" "}
+              <a href={item.url} target="_blank" rel="noreferrer noopener">
+                {item.source}
+              </a>
             </p>
           </li>
         ))}
       </ul>
 
-      <h3 className="report-subhead">出会いと成立のシナリオ（仮定）</h3>
+      <h3 className="report-subhead">
+        {en ? "Meeting and match scenario (assumptions)" : "出会いと成立のシナリオ（仮定）"}
+      </h3>
       <div className="solver-controls scenario-controls">
         <label className="field">
-          <span className="field-label">月間の新しい出会い人数</span>
+          <span className="field-label">{en ? "New meetings per month" : "月間の新しい出会い人数"}</span>
           <input
             type="number"
             min={0}
@@ -561,14 +629,16 @@ export function SimulatorPanel({
           />
         </label>
         <label className="field">
-          <span className="field-label">候補者1人あたりの成立確率（仮定）</span>
+          <span className="field-label">
+            {en ? "Match probability per candidate (assumption)" : "候補者1人あたりの成立確率（仮定）"}
+          </span>
           <div className="percent-input">
             <input
               type="number"
               min={0}
               max={100}
               step={1}
-              placeholder="未設定"
+              placeholder={en ? "Not set" : "未設定"}
               value={probabilityText}
               onChange={(event) => {
                 setProbabilityText(event.target.value);
@@ -582,8 +652,9 @@ export function SimulatorPanel({
           </div>
         </label>
         <p className="field-note">
-          成立確率は公的統計から自動的に決めません。未設定のあいだは結果を出しません。
-          例として使う場合も、個人の実測値ではなく仮の値です。
+          {en
+            ? "The match probability is not derived from official statistics. No result is shown while it is unset. If you use an example value, it is a placeholder, not a personal measurement."
+            : "成立確率は公的統計から自動的に決めません。未設定のあいだは結果を出しません。例として使う場合も、個人の実測値ではなく仮の値です。"}
         </p>
       </div>
 
@@ -591,29 +662,44 @@ export function SimulatorPanel({
         {scenario.available && scenario.probability !== null ? (
           <>
             <p className="statement scenario-statement">
-              婚活期間 {self.months}か月・月{meetup.meetingsPerMonth}人の出会いを仮定すると、
-              候補者 <span className="figure">{scenario.n}<span className="figure-unit">人</span></span>、
-              期間内の成立確率（シナリオ）は{" "}
-              <span className="figure">{(scenario.probability * 100).toFixed(1)}<span className="figure-unit">%</span></span>
-              です。
+              {en ? (
+                <>
+                  Assuming {self.months} months of searching and {meetup.meetingsPerMonth} new meetings a
+                  month, there are <span className="figure">{scenario.n}<span className="figure-unit"> people</span></span>{" "}
+                  and the probability of a match within the period (scenario) is{" "}
+                  <span className="figure">{(scenario.probability * 100).toFixed(1)}<span className="figure-unit">%</span></span>.
+                </>
+              ) : (
+                <>
+                  婚活期間 {self.months}か月・月{meetup.meetingsPerMonth}人の出会いを仮定すると、
+                  候補者 <span className="figure">{scenario.n}<span className="figure-unit">人</span></span>、
+                  期間内の成立確率（シナリオ）は{" "}
+                  <span className="figure">{(scenario.probability * 100).toFixed(1)}<span className="figure-unit">%</span></span>
+                  です。
+                </>
+              )}
             </p>
             <p className="field-note">
-              計算式: 1 − (1 − p)^n。p は候補者1人あたりの成立確率（仮定）、n は期間内の候補者数です。
+              {en
+                ? "Formula: 1 − (1 − p)^n, where p is the assumed match probability per candidate and n is the number of candidates in the period."
+                : "計算式: 1 − (1 − p)^n。p は候補者1人あたりの成立確率（仮定）、n は期間内の候補者数です。"}
             </p>
           </>
         ) : (
-          <p className="scenario-unavailable">
-            {scenario.reason ?? "条件が未設定のため算出しません。"}
+          <p className="scenario-unavailable" lang={en ? "ja" : undefined}>
+            {scenario.reason ?? (en ? "Not calculated because the conditions are unset." : "条件が未設定のため算出しません。")}
           </p>
         )}
-        <ul className="scenario-warnings">
+        <ul className="scenario-warnings" lang={en ? "ja" : undefined}>
           {scenario.warnings.map((warning) => (
             <li key={warning}>{warning}</li>
           ))}
         </ul>
       </div>
 
-      <h3 className="report-subhead">プロフィール信頼性を考慮する（任意）</h3>
+      <h3 className="report-subhead">
+        {en ? "Adjust for profile credibility (optional)" : "プロフィール信頼性を考慮する（任意）"}
+      </h3>
       <div className="credibility-panel">
         <label className="field field-check">
           <input
@@ -621,25 +707,32 @@ export function SimulatorPanel({
             checked={credibility.enabled}
             onChange={(event) => onCredibilityChange({ ...credibility, enabled: event.target.checked })}
           />
-          <span>条件に合うという申告のうち、条件非適合が混ざる割合を見積もる</span>
+          <span>
+            {en
+              ? "Estimate the share of people who claim to match the filters but do not"
+              : "条件に合うという申告のうち、条件非適合が混ざる割合を見積もる"}
+          </span>
         </label>
         <p className="field-note">
-          特定の個人が虚偽を申告しているかを判定するものではありません。条件に合わない人が「合う」と申告する確率 f と、
-          合う人が「合う」と申告する確率 s を置いて、自称適合者に占める真正な適合者の割合を計算します。
+          {en
+            ? "This does not judge whether a specific person is lying. It sets f (probability that a non-matching person claims to match) and s (probability that a matching person claims to match), then computes the share of genuine matches among self-reported matches."
+            : "特定の個人が虚偽を申告しているかを判定するものではありません。条件に合わない人が「合う」と申告する確率 f と、合う人が「合う」と申告する確率 s を置いて、自称適合者に占める真正な適合者の割合を計算します。"}
         </p>
 
         {credibility.enabled ? (
           <>
             <div className="solver-controls">
               <label className="field">
-                <span className="field-label">真正適合率 q（母集団）</span>
+                <span className="field-label">
+                  {en ? "Genuine match rate q (population)" : "真正適合率 q（母集団）"}
+                </span>
                 <div className="percent-input">
                   <input
                     type="number"
                     min={0}
                     max={100}
                     step={0.1}
-                    placeholder={defaultQ === null ? "未設定" : toPercentText(defaultQ)}
+                    placeholder={defaultQ === null ? (en ? "Not set" : "未設定") : toPercentText(defaultQ)}
                     value={credibility.q === null ? "" : toPercentText(credibility.q)}
                     onChange={(event) =>
                       onCredibilityChange({ ...credibility, q: percentToNumber(event.target.value) })
@@ -648,19 +741,24 @@ export function SimulatorPanel({
                   <span>%</span>
                 </div>
                 <span className="field-note">
-                  空欄なら、相手の条件（年齢・地域・婚姻歴）に当てはまる人のうち、年収条件も満たす人の割合（{defaultQ === null ? "算出不可" : formatPercentage(defaultQ * 100)}）を使います。
-                  婚活市場の実測値ではなく、人口比です。
+                  {en
+                    ? "If blank, the share of people matching the partner's age, location and marital filters who also meet the income filter is used"
+                    : "空欄なら、相手の条件（年齢・地域・婚姻歴）に当てはまる人のうち、年収条件も満たす人の割合"}
+                  {defaultQ === null ? (en ? " (unavailable)" : "（算出不可）") : en ? ` (${formatPercentage(defaultQ * 100)})` : `（${formatPercentage(defaultQ * 100)}）`}
+                  {en ? ". This is a population ratio, not a measured dating-market value." : "を使います。婚活市場の実測値ではなく、人口比です。"}
                 </span>
               </label>
               <label className="field">
-                <span className="field-label">偽陽性率 f（条件外の申告）</span>
+                <span className="field-label">
+                  {en ? "False positive rate f (claims outside the filters)" : "偽陽性率 f（条件外の申告）"}
+                </span>
                 <div className="percent-input">
                   <input
                     type="number"
                     min={0}
                     max={100}
                     step={1}
-                    placeholder="未設定"
+                    placeholder={en ? "Not set" : "未設定"}
                     value={toPercentText(credibility.falsePositive)}
                     onChange={(event) =>
                       onCredibilityChange({ ...credibility, falsePositive: percentToNumber(event.target.value) })
@@ -670,7 +768,9 @@ export function SimulatorPanel({
                 </div>
               </label>
               <label className="field">
-                <span className="field-label">感度 s（条件内の申告）</span>
+                <span className="field-label">
+                  {en ? "Sensitivity s (claims inside the filters)" : "感度 s（条件内の申告）"}
+                </span>
                 <div className="percent-input">
                   <input
                     type="number"
@@ -691,44 +791,77 @@ export function SimulatorPanel({
               {credibilityResult.available && credibilityResult.r !== null ? (
                 <>
                   <p className="statement scenario-statement">
-                    自称適合者のうち、真正に適合する人は{" "}
-                    <span className="figure">{(credibilityResult.r * 100).toFixed(1)}<span className="figure-unit">%</span></span>
-                    （条件非適合の申告 {(Math.max(0, credibilityResult.nonMatchShare ?? 0) * 100).toFixed(1)}%）
+                    {en ? (
+                      <>
+                        Of self-reported matches,{" "}
+                        <span className="figure">
+                          {(credibilityResult.r * 100).toFixed(1)}
+                          <span className="figure-unit">%</span>
+                        </span>{" "}
+                        genuinely match (non-matching claims{" "}
+                        {(Math.max(0, credibilityResult.nonMatchShare ?? 0) * 100).toFixed(1)}%)
+                      </>
+                    ) : (
+                      <>
+                        自称適合者のうち、真正に適合する人は{" "}
+                        <span className="figure">{(credibilityResult.r * 100).toFixed(1)}<span className="figure-unit">%</span></span>
+                        （条件非適合の申告 {(Math.max(0, credibilityResult.nonMatchShare ?? 0) * 100).toFixed(1)}%）
+                      </>
+                    )}
                   </p>
-                  <p className="field-note">計算式: r = q × s / (q × s + (1 − q) × f)</p>
+                  <p className="field-note">
+                    {en ? "Formula: r = q × s / (q × s + (1 − q) × f)" : "計算式: r = q × s / (q × s + (1 − q) × f)"}
+                  </p>
                   {comparison.available && comparison.base !== null && comparison.corrected !== null ? (
                     <table className="data-table text-first credibility-table">
                       <thead>
                         <tr>
-                          <th scope="col">項目</th>
-                          <th scope="col">補正前</th>
-                          <th scope="col">補正後</th>
+                          <th scope="col">{en ? "Item" : "項目"}</th>
+                          <th scope="col">{en ? "Before adjustment" : "補正前"}</th>
+                          <th scope="col">{en ? "After adjustment" : "補正後"}</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <th scope="row">自称適合者の候補者数</th>
-                          <td>{scenario.n}人</td>
-                          <td>{comparison.genuineCandidates === null ? "算出不可" : `${Math.round(comparison.genuineCandidates)}人`}</td>
+                          <th scope="row">{en ? "Self-reported candidates" : "自称適合者の候補者数"}</th>
+                          <td>
+                            {en ? `${scenario.n} people` : `${scenario.n}人`}
+                          </td>
+                          <td>
+                            {comparison.genuineCandidates === null
+                              ? tr("算出不可")
+                              : en
+                                ? `${Math.round(comparison.genuineCandidates)} people`
+                                : `${Math.round(comparison.genuineCandidates)}人`}
+                          </td>
                         </tr>
                         <tr>
-                          <th scope="row">成立シナリオ</th>
+                          <th scope="row">{en ? "Match scenario" : "成立シナリオ"}</th>
                           <td>{(comparison.base * 100).toFixed(1)}%</td>
                           <td>{(comparison.corrected * 100).toFixed(1)}%</td>
                         </tr>
                       </tbody>
                     </table>
                   ) : (
-                    <p className="scenario-unavailable">{comparison.reason ?? "比較には成立確率の入力が必要です。"}</p>
+                    <p className="scenario-unavailable">
+                      {comparison.reason ??
+                        (en ? "A match probability is needed to compare." : "比較には成立確率の入力が必要です。")}
+                    </p>
                   )}
                 </>
               ) : (
-                <p className="scenario-unavailable">{credibilityResult.reason ?? "入力が未設定です。"}</p>
+                <p className="scenario-unavailable">
+                  {credibilityResult.reason ?? (en ? "The inputs are unset." : "入力が未設定です。")}
+                </p>
               )}
             </div>
 
             <table className="data-table text-first credibility-table">
-              <caption>偽陽性率を変えたときの感度（例示であり実測値ではありません）</caption>
+              <caption>
+                {en
+                  ? "Sensitivity to the false positive rate (illustrative, not measured)"
+                  : "偽陽性率を変えたときの感度（例示であり実測値ではありません）"}
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">f</th>
@@ -739,13 +872,13 @@ export function SimulatorPanel({
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">真正適合率 r</th>
+                  <th scope="row">{en ? "Genuine match rate r" : "真正適合率 r"}</th>
                   {sensitivity.map((row) => (
                     <td key={row.f}>{row.r === null ? "—" : `${(row.r * 100).toFixed(1)}%`}</td>
                   ))}
                 </tr>
                 <tr>
-                  <th scope="row">補正後の成立シナリオ</th>
+                  <th scope="row">{en ? "Adjusted match scenario" : "補正後の成立シナリオ"}</th>
                   {sensitivity.map((row) => (
                     <td key={row.f}>{row.corrected === null ? "—" : `${(row.corrected * 100).toFixed(1)}%`}</td>
                   ))}
@@ -753,8 +886,9 @@ export function SimulatorPanel({
               </tbody>
             </table>
             <p className="field-note">
-              人口比を婚活市場に当てはめる際の選択バイアス、申告・出会いの偏り、重複、相互選択、交際から入籍までの時間、
-              独立試行という単純化は反映していません。条件非適合と意図的な虚偽は同じではありません。
+              {en
+                ? "This does not model selection bias when applying population ratios to a dating market, reporting or meeting bias, duplication, mutual selection, time from dating to marriage, or the simplification of independent trials. Non-matching and deliberate falsehood are not the same."
+                : "人口比を婚活市場に当てはめる際の選択バイアス、申告・出会いの偏り、重複、相互選択、交際から入籍までの時間、独立試行という単純化は反映していません。条件非適合と意図的な虚偽は同じではありません。"}
             </p>
           </>
         ) : null}
@@ -763,46 +897,69 @@ export function SimulatorPanel({
       <ResearchPanel self={self} partnerEstimate={partnerEstimate} />
 
       <div className="share-panel">
-        <h3 className="report-subhead">この画面を共有する</h3>
+        <h3 className="report-subhead">{en ? "Share this screen" : "この画面を共有する"}</h3>
         <p className="field-note">
-          共有するときは、自分の条件を含まないリンクを使ってください。アドレスバーの URL
-          は、再読み込みで同じ画面に戻れるよう、既定で自分の条件を含みます。
+          {en
+            ? "When sharing, use a link that does not include your attributes. The address-bar URL includes them by default so a reload returns to the same screen."
+            : "共有するときは、自分の条件を含まないリンクを使ってください。アドレスバーの URL は、再読み込みで同じ画面に戻れるよう、既定で自分の条件を含みます。"}
         </p>
         <div className="export-actions">
           <button type="button" className="primary-button" onClick={() => void copyPartnerUrl()}>
-            {copiedPartner ? "コピーしました" : "共有用リンクをコピー（自分を含めない）"}
+            {copiedPartner
+              ? en
+                ? "Copied"
+                : "コピーしました"
+              : en
+                ? "Copy share link (without me)"
+                : "共有用リンクをコピー（自分を含めない）"}
           </button>
           <button type="button" className="ghost-button" onClick={() => void copyCurrentUrl()}>
-            {copiedShare ? "コピーしました" : "この画面のURLをコピー"}
+            {copiedShare ? (en ? "Copied" : "コピーしました") : en ? "Copy this screen's URL" : "この画面のURLをコピー"}
           </button>
         </div>
         <p className="field-note">
           {includeSelf
-            ? "いまの URL には自分の条件も入っています。共有相手に自分の入力を渡したくないときは、上の「共有用リンク」を使ってください。"
-            : "いまの URL に自分の条件は入っていません（画面上部のスイッチがオフ）。"}
+            ? en
+              ? "The current URL includes your attributes. If you do not want to hand your input to the recipient, use the share link above."
+              : "いまの URL には自分の条件も入っています。共有相手に自分の入力を渡したくないときは、上の「共有用リンク」を使ってください。"
+            : en
+              ? "Your attributes are not in the current URL (the switch at the top is off)."
+              : "いまの URL に自分の条件は入っていません（画面上部のスイッチがオフ）。"}
         </p>
       </div>
 
       <div className="export-panel">
-        <p className="export-warning">{PERSONAL_DATA_WARNING}</p>
+        <p className="export-warning">
+          {en
+            ? "The exported file contains your attributes. Treat it as personal information and do not upload it anywhere."
+            : PERSONAL_DATA_WARNING}
+        </p>
         <div className="export-actions">
           <button type="button" className="primary-button" onClick={() => void copyMarkdown()}>
-            Markdown をコピー
+            {en ? "Copy Markdown" : "Markdown をコピー"}
           </button>
           <button type="button" className="ghost-button" onClick={() => download("md")}>
-            .md で保存
+            {en ? "Save .md" : ".md で保存"}
           </button>
           <button type="button" className="ghost-button" onClick={() => download("json")}>
-            .json で保存
+            {en ? "Save .json" : ".json で保存"}
           </button>
         </div>
         {exportStatus ? <p className="export-status" role="status">{exportStatus}</p> : null}
       </div>
 
       <p className="field-note">
-        {self.prefecture ? self.prefecture : "全国"}・{self.age}歳
-        {self.marital ? `・${SELF_MARITAL_CHOICES.find((choice) => choice.value === self.marital)?.label ?? ""}` : "・婚姻歴未指定"}
-        の前提で表示しています。身長の選択肢は 150〜190cm です。
+        {en
+          ? `Shown for ${self.prefecture ? pref(self.prefecture) : "all Japan"}, age ${self.age}${
+              self.marital
+                ? `, ${SELF_MARITAL_EN[self.marital] ?? "marital status specified"}`
+                : ", marital status not specified"
+            }. Height choices are 150–190cm.`
+          : `${self.prefecture ? self.prefecture : "全国"}・${self.age}歳${
+              self.marital
+                ? `・${SELF_MARITAL_CHOICES.find((choice) => choice.value === self.marital)?.label ?? ""}`
+                : "・婚姻歴未指定"
+            }の前提で表示しています。身長の選択肢は 150〜190cm です。`}
       </p>
     </section>
   );

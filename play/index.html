@@ -15,7 +15,16 @@
     <title>Brutal Filter Play — 出会える確率を、好きな仮定で。</title>
   </head>
   <body class="play-body">
+    <p class="play-lang-note" id="play-lang-note">
+      このページは日本語のみです。計算ツール本体は英語表示にも切り替えられます。
+    </p>
     <div id="root"></div>
+    <script>
+      if (new URLSearchParams(location.search).get("lang") === "en") {
+        document.getElementById("play-lang-note").textContent =
+          "This page is available in Japanese only. The main calculator has an English UI.";
+      }
+    </script>
     <script type="module" src="../src/play/main.tsx"></script>
   </body>
 </html>
