@@ -10,6 +10,7 @@
 | 年収（地域別） | [就業構造基本調査](https://www.e-stat.go.jp/stat-search/files?toukei=00200532&tstat=000001163626) | 地域編 第23表 男女，配偶関係，従業上の地位・雇用形態，所得，年齢別人口（有業者） | 2022年（令和4年） | `000040077603` |
 | 無業者（地域別） | 就業構造基本調査 | 地域編 第1-3表 男女，配偶関係，年齢，就業希望の有無別人口（無業者） | 2022年（令和4年） | `000040077223` |
 | 身長 | [国民健康・栄養調査](https://www.e-stat.go.jp/stat-search/files?toukei=00450351) | 第14表 身長・体重の平均値及び標準偏差 - 年齢階級 | 2024年（令和6年） | `000040502147` |
+| 時系列比較（母数・婚姻歴） | [国勢調査](https://www.e-stat.go.jp/stat-search/files?stat_infid=000031473218) | 第5-2表 男女，年齢（5歳階級），配偶関係別15歳以上人口 | 2015年（平成27年） | `000031473218` |
 
 ダウンロード URL の形式:
 
@@ -17,7 +18,7 @@
 https://www.e-stat.go.jp/stat-search/file-download?statInfId=<statInfId>&fileKind=0
 ```
 
-`fileKind=0` は Excel（xlsx）です。この4表は CSV（`fileKind=1`）が用意されていないため、xlsx を使います。
+`fileKind=0` は Excel（xlsx）です。2020年以降の4表は CSV（`fileKind=1`）が用意されていないため xlsx を使います。2015年国勢調査の第5-2表は CSV のみで、`fileKind=1` で取得します。
 
 ## 原表の構造と加工
 
@@ -29,6 +30,17 @@ https://www.e-stat.go.jp/stat-search/file-download?statInfId=<statInfId>&fileKin
 - 婚姻: 3列目 `配偶関係`（`0_総数` / `1_未婚` / `2_有配偶` / `3_死別` / `4_離別` / `5_不詳`）。
 - 年齢: 10〜26列目が `04_15～19歳` 〜 `20_95歳以上`。27列目 `21_年齢「不詳」` は使わない。
 - 年齢階級は15区分（15〜19歳 … 85歳以上）にまとめ、85歳以上は 85〜89・90〜94・95歳以上を合計する。
+
+### 国勢調査 第5-2表（`census_2015_5.csv`、2015年）
+
+2015年との比較にだけ使う。2020年データと同じ15区分・同じ配偶関係の区分なので、母数と婚姻歴を接続できる。
+
+- 形式: CSV（CP932、3,470行）。xlsx は提供されていない。
+- 行の識別: 1列目 `大項目` が `01`、3列目 `地域識別コード` が `a`、4列目 `年齢` が `nen5F.0001`〜`0018`。市区町村の行は使わない。
+- 地域: 2列目 `地域コード`（`00000` … `47000`）。
+- 年齢: `0001`〜`0014` が15〜19歳 … 80〜84歳、`0015`〜`0018` が85〜89・90〜94・95〜99・100歳以上。2020年に合わせて85歳以上を合算する。
+- 人数: 7列目 総数、8列目 未婚、9列目 有配偶、10列目 死別、11列目 離別、12列目 不詳。男性は17〜22列目、女性は27〜32列目（同じ並び）。
+- CSV は「総数（国籍）」の表と「日本人」の表が続けて入っている。最初の出現（総数）だけを使う（`scripts/build_history.py`）。
 
 ### 就業構造基本調査 第23表（`estat_2022_income_by_pref.xlsx`、シート `b023`）
 
@@ -54,9 +66,10 @@ https://www.e-stat.go.jp/stat-search/file-download?statInfId=<statInfId>&fileKin
 ```powershell
 $env:PYTHONIOENCODING="utf-8"
 python scripts\build_data.py
+python scripts\build_history.py
 ```
 
-出力: `src/data/dataset.json`（約 700KB、コミット対象）。
+出力: `src/data/dataset.json`（約 700KB）と `src/data/history.json`（約 140KB、2015年分）。どちらもコミット対象です。
 
 元データは `data/raw/` に置きます（`.gitignore` 対象）。取得:
 
@@ -66,6 +79,7 @@ Invoke-WebRequest "https://www.e-stat.go.jp/stat-search/file-download?statInfId=
 Invoke-WebRequest "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077603&fileKind=0" -OutFile data\raw\estat_2022_income_by_pref.xlsx
 Invoke-WebRequest "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040077223&fileKind=0" -OutFile data\raw\estat_2022_nonworker_by_pref.xlsx
 Invoke-WebRequest "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040502147&fileKind=0" -OutFile data\raw\height_2024.xlsx
+Invoke-WebRequest "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000031473218&fileKind=1" -OutFile data\raw\census_2015_5.csv
 ```
 
 ## 検証
@@ -78,6 +92,7 @@ Invoke-WebRequest "https://www.e-stat.go.jp/stat-search/file-download?statInfId=
 - 所得不詳の割合が 30% を超えるセルがあれば警告
 - 性別・年齢のすべての組み合わせに所得・無業者・身長の値がある
 - 身長の平均・標準偏差が妥当な範囲にある
+- `build_history.py` の実行ログで、2015年の全国男性25〜29歳の総数が 3,255,717人、未婚が 2,222,616人と表示されることを確認する
 
 実行時のログ例:
 
@@ -115,9 +130,16 @@ node scripts\diff_dataset.mjs src\data\dataset.json ..\backup\dataset.json
 
 ### 時系列比較の扱い
 
-本編は調査年が異なる統計（国勢調査 2020 年・就業構造基本調査 2022 年・国民健康・栄養調査 2024 年）を掛け合わせています。同じ条件を過去の調査年で再現するには、それぞれの年について同じ定義・年齢階級の表が必要です。現在は 1 年分しか取り込んでいないため、`src/engine/comparability.ts` の `timeSeriesAvailability()` が常に「算出不可」を返し、画面にもその理由を表示します。古い推計を現在の実測値として扱わないためのガードです。
+本編は調査年が異なる統計（国勢調査 2020 年・就業構造基本調査 2022 年・国民健康・栄養調査 2024 年）を掛け合わせています。このうち国勢調査だけは、2015年の第5-2表が2020年データと同じ年齢階級・配偶関係の区分で公表されているため、**母数と婚姻歴に限って** 2015年と2020年を比べられます（`src/engine/history.ts` の `compareWithPreviousCensus()`、画面の「前回調査（2015年）との比較」）。
 
-過去調査の表を取り込むときは、次の条件を満たす場合に限り系列を接続してください。
+比較しないもの:
+
+- **年収**: 2015年に同じ定義の所得階級別の表がなく、2020年以降の調査しか取り込んでいない。古い年収を現在の年収として扱わない。
+- **身長**: 国民健康・栄養調査の年齢区分・測定方法が年度で揃わないため、2015年との接続はしない。
+
+条件に年収・身長が含まれているときは、比較表を出さずに理由を表示します。`src/engine/comparability.ts` の `timeSeriesAvailability()` は、比較できる範囲（`census-base-and-marital`）を返します。
+
+将来ほかの調査年を接続するときは、次の条件を満たす場合に限ります。
 
 - 年齢階級の区切りが同じ（15〜19歳 … 85歳以上）
 - 配偶関係の区分が同じ（未婚・有配偶・死別・離別・不詳）

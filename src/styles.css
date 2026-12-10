@@ -2609,3 +2609,76 @@ table.heatmap tbody th {
 .plan-steps li::marker {
   color: var(--accent-small);
 }
+
+/* --- 前回調査（2015年）との比較 --- */
+
+.history-table {
+  width: 100%;
+  margin-top: 18px;
+}
+
+.history-table caption {
+  padding: 0 0 8px;
+  color: var(--text-sub);
+  font-size: 12px;
+  text-align: left;
+}
+
+.history-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .data-table.history-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .data-table.history-table caption,
+  .data-table.history-table thead {
+    display: none;
+  }
+
+  .data-table.history-table tbody,
+  .data-table.history-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .data-table.history-table tbody tr {
+    padding: 12px 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .data-table.history-table tbody th {
+    display: block;
+    padding: 0 0 6px;
+    border: 0;
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  .data-table.history-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .data-table.history-table td::before {
+    content: attr(data-label);
+    color: var(--text-mute);
+    font-size: 12px;
+    text-align: left;
+  }
+}
+
+.history-clear {
+  display: block;
+  margin-top: 10px;
+}

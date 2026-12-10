@@ -51,6 +51,7 @@ For men aged 25–34 and never married, relaxing the income floor from ¥8M to �
 - One-tap examples: “no extra conditions”, “income ¥7M+”, “height 170cm+”, “Greater Tokyo, income ¥6M+”, “women aged 25–34”.
 - An on-page table of contents linking to results, analysis, heatmaps, prefectures, comparison, export and method (horizontally scrollable on mobile).
 - Results: matching population, base population, share of the base, one-in-N, and a 1,000-dot field (one dot = one person).
+- Comparison with the 2015 census: base population and marital status next to 2020 (income and height are not compared because the definitions do not line up).
 - Breakdown by condition, a “remove one condition” impact table, and side-by-side comparison of 2–3 saved condition sets (difference and ratio against the current condition, changed fields, and a log-scale bar chart; URLs containing `sc` show a comparison banner up top).
 - Stepwise relaxation and a reverse solver: one-step candidates, or 1–2 step conditions that reach a target population.
 - Heatmaps for income × height, income × age, and height × age; click a cell to apply it.

@@ -6,6 +6,7 @@ import { FilterPanel } from "./components/FilterPanel";
 import { HeatmapPanel } from "./components/HeatmapPanel";
 import { RankingPanel } from "./components/RankingPanel";
 import { ResultCard } from "./components/ResultCard";
+import { HistoryPanel } from "./components/HistoryPanel";
 import { SimulatorPanel } from "./components/SimulatorPanel";
 import { LiveBar } from "./components/LiveBar";
 import { dataset } from "./engine/dataset";
@@ -324,6 +325,12 @@ export function App() {
           onDownloadPoster={() => downloadPoster(estimate, theme)}
         />
       </main>
+
+      <HistoryPanel
+        dataset={dataset}
+        conditions={conditions}
+        onClearIncomeHeight={() => setConditions({ ...conditions, incomeMin: 0, incomeMax: 0, heightMin: 0, heightMax: 0 })}
+      />
 
       <p className="play-cta">
         <a href={playHref}>この条件で、出会える確率を遊ぶ（Play版）→</a>

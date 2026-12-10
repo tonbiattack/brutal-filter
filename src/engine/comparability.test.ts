@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { SURVEY_YEARS, timeSeriesAvailability } from "./comparability";
+import { PREVIOUS_CENSUS_REASON, SURVEY_YEARS, timeSeriesAvailability } from "./comparability";
 
 describe("時系列比較の可否", () => {
-  it("現行データでは時系列比較を算出不可とする", () => {
+  it("国勢調査の母数・婚姻歴の範囲で比較できると示す", () => {
     const availability = timeSeriesAvailability();
-    expect(availability.supported).toBe(false);
-    expect(availability.reason).toContain("時系列比較");
-    expect(availability.reason).toContain("古い推計");
+    expect(availability.supported).toBe(true);
+    expect(availability.scope).toBe("census-base-and-marital");
+    expect(availability.reason).toBe(PREVIOUS_CENSUS_REASON);
+    expect(availability.reason).toContain("年収・身長");
   });
 
   it("調査年をデータと一緒に示す", () => {
