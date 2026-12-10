@@ -303,6 +303,10 @@ export function ResultCard({
         )}
       </dl>
 
+      <p className="note rarity-note">
+        割合は、条件に当てはまる人が母数（同年代の人口）に占める比率です。プロフィールの年収や身長など、自己属性のパーセンタイルとは別の指標で、これらを合成した偏差値は作りません。
+      </p>
+
       {!incomplete && (
         <div className="dot-field-block">
           <div
