@@ -5,6 +5,7 @@ import {
   INCOME_OPTIONS,
 } from "../engine/dataset";
 import { frechetBounds } from "../engine/bounds";
+import { SURVEY_YEARS, timeSeriesAvailability } from "../engine/comparability";
 import { impactOfConditions } from "../engine/impact";
 import { sensitivityByAge, sensitivityByIncome } from "../engine/estimate";
 import {
@@ -305,6 +306,12 @@ export function ResultCard({
 
       <p className="note rarity-note">
         割合は、条件に当てはまる人が母数（同年代の人口）に占める比率です。プロフィールの年収や身長など、自己属性のパーセンタイルとは別の指標で、これらを合成した偏差値は作りません。
+      </p>
+
+      <p className="note survey-note">
+        推計に使う統計は、国勢調査{SURVEY_YEARS.census}年・就業構造基本調査
+        {SURVEY_YEARS.income}年・国民健康・栄養調査{SURVEY_YEARS.height}年です。
+        {timeSeriesAvailability().reason}
       </p>
 
       {!incomplete && (
