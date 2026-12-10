@@ -10,6 +10,11 @@ function signedPercent(value: number): string {
   return `${sign}${value.toFixed(1)}%`;
 }
 
+function signedPoints(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(1)}pt`;
+}
+
 function share(value: number, base: number): string {
   if (base === 0) return "—";
   return `${((value / base) * 100).toFixed(2)}%`;
@@ -86,13 +91,13 @@ export function HistoryPanel({ dataset, conditions, onClearIncomeHeight }: Props
             <th scope="row">母数に占める割合</th>
             <td data-label="2015年">{share(previous.marital, previous.base)}</td>
             <td data-label="2020年">{share(current.marital, current.base)}</td>
-            <td data-label="増減">{signedPercent(maritalChangePct - baseChangePct)}</td>
+            <td data-label="増減">{signedPoints(maritalChangePct - baseChangePct)}</td>
           </tr>
         </tbody>
       </table>
 
       <p className="note">
-        所得・身長は2015年に同じ定義の表がないため比較しません。増減は2020年の値が2015年より何%多い・少ないかを示します。割合の増減は、母数の変化を除いた差です。
+        所得・身長は2015年に同じ定義の表がないため比較しません。増減は2020年の値が2015年より何%多い・少ないかを示します。割合の増減は、母数の変化を除いた差をポイント（pt）で示します。
       </p>
       <p className="note source-note">
         出典：総務省「国勢調査」2015年 第5-2表、2020年 第5表（e-Stat）。2015年は85歳以上を合算して2020年と同じ年齢区分にしています。
