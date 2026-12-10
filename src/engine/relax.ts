@@ -1,4 +1,4 @@
-import { ageClasses, prefectureLabel } from "./dataset";
+import { ageClasses, heightRangeLabel, incomeRangeLabel, maritalStatuses, prefectureLabel, prefectureListLabel } from "./dataset";
 import { computeEstimate } from "./estimate";
 import type { AxisKey } from "./candidates";
 import type { Conditions, Dataset, Marital } from "./types";
@@ -218,5 +218,208 @@ export function planRelaxations(
     finalMatched: matched,
     reached: matched >= target,
     reason: matched >= target ? undefined : "これ以上ゆるめても目標に届きませんでした。",
+  };
+}
+
+export interface ParetoOptions {
+  axes?: AxisKey[];
+  costs?: Partial<Record<AxisKey, number>>;
+  maxSteps?: number;
+  maxNodes?: number;
+  maxCost?: number;
+}
+
+export interface ParetoStep {
+  label: string;
+  detail: string;
+  cost: number;
+}
+
+export interface ParetoPoint {
+  steps: ParetoStep[];
+  cost: number;
+  matched: number;
+  conditions: Conditions;
+  /** 開始条件からの変更点（年齢・年収・身長・婚姻歴・地域）。 */
+  changes: string[];
+  /** 年齢または地域を動かしており、推計の母数が変わる案。 */
+  changesBase: boolean;
+}
+
+export interface ParetoResult {
+  available: boolean;
+  reason?: string;
+  target: number;
+  points: ParetoPoint[];
+  evaluated: number;
+  truncated: boolean;
+  reached: boolean;
+}
+
+const DEFAULT_COSTS: Record<AxisKey, number> = {
+  age: 1,
+  income: 1,
+  height: 1,
+  marital: MARITAL_COST,
+  prefecture: REGION_COST,
+};
+
+function martialLabelList(maritals: Conditions["maritals"]): string {
+  return maritals
+    .map((value) => maritalStatuses.find((option) => option.code === value)?.label ?? value)
+    .join("・");
+}
+
+function ageRangeText(from: number, to: number): string {
+  const first = ageClasses[from]?.label ?? "";
+  const last = ageClasses[to]?.label ?? "";
+  const lower = first.match(/\d+/)?.[0] ?? "";
+  if (last.includes("以上")) return `${lower}歳以上`;
+  const upperNumbers = last.match(/\d+/g) ?? [];
+  const upper = upperNumbers[upperNumbers.length - 1] ?? "";
+  return lower === upper ? `${lower}歳` : `${lower}〜${upper}歳`;
+}
+
+function summarizeChanges(start: Conditions, next: Conditions): string[] {
+  const changes: string[] = [];
+  if (start.ageFrom !== next.ageFrom || start.ageTo !== next.ageTo) {
+    changes.push(`年齢 ${ageRangeText(start.ageFrom, start.ageTo)} → ${ageRangeText(next.ageFrom, next.ageTo)}`);
+  }
+  if (start.incomeMin !== next.incomeMin || start.incomeMax !== next.incomeMax) {
+    changes.push(
+      `年収 ${incomeRangeLabel(start.incomeMin, start.incomeMax)} → ${incomeRangeLabel(next.incomeMin, next.incomeMax)}`,
+    );
+  }
+  const startHeightMin = start.heightMin ?? 0;
+  const startHeightMax = start.heightMax ?? 0;
+  const nextHeightMin = next.heightMin ?? 0;
+  const nextHeightMax = next.heightMax ?? 0;
+  if (startHeightMin !== nextHeightMin || startHeightMax !== nextHeightMax) {
+    changes.push(
+      `身長 ${heightRangeLabel(startHeightMin, startHeightMax)} → ${heightRangeLabel(nextHeightMin, nextHeightMax)}`,
+    );
+  }
+  if (start.maritals.join("|") !== next.maritals.join("|")) {
+    changes.push(`婚姻歴 ${martialLabelList(start.maritals)} → ${martialLabelList(next.maritals)}`);
+  }
+  if (start.prefectures.join("|") !== next.prefectures.join("|")) {
+    changes.push(`地域 ${prefectureListLabel(start.prefectures)} → ${prefectureListLabel(next.prefectures)}`);
+  }
+  return changes;
+}
+
+function conditionKey(conditions: Conditions): string {
+  return [
+    conditions.incomeMin,
+    conditions.incomeMax,
+    conditions.heightMin ?? 0,
+    conditions.heightMax ?? 0,
+    conditions.ageFrom,
+    conditions.ageTo,
+    conditions.maritals.join("|"),
+    conditions.prefectures.join("|"),
+  ].join(":");
+}
+
+/**
+ * 変更コストと到達人数の Pareto 最適な案を列挙する。
+ *
+ * 1手ずつ条件をゆるめ、組み合わせを幅優先で試す。同じ条件の組み合わせは1回だけ評価し、
+ * 探索ノード数と変更コストに上限を設ける。返すのは「これ以上コストをかけずに人数を増やせない」
+ * 案だけで、安い案から並ぶ。母数が変わる案（年齢・地域）には changesBase を立てる。
+ */
+export function paretoRelaxations(
+  dataset: Dataset,
+  conditions: Conditions,
+  target: number,
+  options: ParetoOptions = {},
+): ParetoResult {
+  const axes = options.axes ?? (Object.keys(DEFAULT_COSTS) as AxisKey[]);
+  const costs = { ...DEFAULT_COSTS, ...options.costs };
+  const maxSteps = Math.max(1, Math.min(options.maxSteps ?? 3, 6));
+  const maxNodes = Math.max(1, Math.min(options.maxNodes ?? 1500, 20000));
+  const maxCost = options.maxCost ?? 12;
+
+  if (axes.length === 0) {
+    return { available: false, reason: "動かしてよい条件を1つ以上選んでください。", target, points: [], evaluated: 0, truncated: false, reached: false };
+  }
+  if (!Number.isFinite(target) || target <= 0) {
+    return { available: false, reason: "目標の人数を1人以上で指定してください。", target, points: [], evaluated: 0, truncated: false, reached: false };
+  }
+
+  const start = computeEstimate(dataset, conditions);
+  if (!start.complete || start.matched <= 0) {
+    return { available: false, reason: "いまの条件では推計できません。条件を変えてください。", target, points: [], evaluated: 0, truncated: false, reached: false };
+  }
+  if (start.matched >= target) {
+    return { available: true, reason: "いまの条件で目標に届いています。", target, points: [], evaluated: 0, truncated: false, reached: true };
+  }
+
+  const startKey = conditionKey(conditions);
+  const visited = new Set<string>([startKey]);
+  const queue: { conditions: Conditions; steps: ParetoStep[]; cost: number }[] = [
+    { conditions, steps: [], cost: 0 },
+  ];
+  const points: ParetoPoint[] = [];
+  let evaluated = 1;
+  let truncated = false;
+
+  while (queue.length > 0) {
+    const node = queue.shift();
+    if (!node) break;
+    if (node.steps.length >= maxSteps) continue;
+
+    const moves = candidateMoves(node.conditions, axes)
+      .map((move) => ({ move, cost: costs[move.axis] ?? 0 }))
+      .filter(({ cost }) => cost > 0 && node.cost + cost <= maxCost)
+      .sort((a, b) => a.cost - b.cost || a.move.label.localeCompare(b.move.label, "ja"));
+
+    for (const { move, cost } of moves) {
+      const key = conditionKey(move.conditions);
+      if (visited.has(key)) continue;
+      if (evaluated >= maxNodes) {
+        truncated = true;
+        break;
+      }
+      visited.add(key);
+      evaluated += 1;
+
+      const estimate = computeEstimate(dataset, move.conditions);
+      if (!estimate.complete || estimate.matched <= start.matched) continue;
+
+      const steps = [...node.steps, { label: move.label, detail: move.detail, cost }];
+      const totalCost = node.cost + cost;
+      const ageChanged = move.conditions.ageFrom !== conditions.ageFrom || move.conditions.ageTo !== conditions.ageTo;
+      const regionChanged = move.conditions.prefectures.join("|") !== conditions.prefectures.join("|");
+
+      points.push({
+        steps,
+        cost: totalCost,
+        matched: estimate.matched,
+        conditions: move.conditions,
+        changes: summarizeChanges(conditions, move.conditions),
+        changesBase: ageChanged || regionChanged,
+      });
+      queue.push({ conditions: move.conditions, steps, cost: totalCost });
+    }
+    if (truncated) break;
+  }
+
+  const frontier: ParetoPoint[] = [];
+  let best = 0;
+  for (const point of [...points].sort((a, b) => a.cost - b.cost || b.matched - a.matched)) {
+    if (point.matched <= best) continue;
+    best = point.matched;
+    frontier.push(point);
+  }
+
+  return {
+    available: true,
+    target,
+    points: frontier,
+    evaluated,
+    truncated,
+    reached: frontier.some((point) => point.matched >= target),
+    reason: frontier.length === 0 ? "これ以上ゆるめても人数は増えませんでした。" : undefined,
   };
 }

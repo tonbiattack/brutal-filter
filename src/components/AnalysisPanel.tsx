@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Conditions, Dataset } from "../engine/types";
 import { computeEstimate } from "../engine/estimate";
 import { ALL_AXES, AXIS_LABEL, relaxCandidates, solveTarget, type AxisKey } from "../engine/candidates";
-import { planRelaxations } from "../engine/relax";
+import { paretoRelaxations, planRelaxations } from "../engine/relax";
 import { formatEstimatedCount } from "../engine/format";
 import { ReportSection } from "./ReportSection";
 
@@ -18,6 +18,7 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
   const [axes, setAxes] = useState<AxisKey[]>(ALL_AXES);
   const [solved, setSolved] = useState<ReturnType<typeof solveTarget> | null>(null);
   const [plan, setPlan] = useState<ReturnType<typeof planRelaxations> | null>(null);
+  const [pareto, setPareto] = useState<ReturnType<typeof paretoRelaxations> | null>(null);
 
   const relaxed = useMemo(() => {
     return relaxCandidates(conditions, axes).map((candidate) => {
@@ -38,12 +39,21 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
     if (!Number.isFinite(value) || value <= 0) return;
     setSolved(solveTarget(dataset, conditions, value, axes));
     setPlan(null);
+    setPareto(null);
   };
 
   const runPlan = () => {
     const value = Number(target);
     if (!Number.isFinite(value) || value <= 0) return;
     setPlan(planRelaxations(dataset, conditions, value, axes));
+    setPareto(null);
+  };
+
+  const runPareto = () => {
+    const value = Number(target);
+    if (!Number.isFinite(value) || value <= 0) return;
+    setPareto(paretoRelaxations(dataset, conditions, value, { axes, maxSteps: 3 }));
+    setPlan(null);
   };
 
   return (
@@ -146,6 +156,9 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
           <button type="button" className="ghost-button" onClick={runPlan}>
             変更コストの小さい順に組み合わせる
           </button>
+          <button type="button" className="ghost-button" onClick={runPareto} disabled={axes.length === 0}>
+            コストと人数の両方で見る（Pareto）
+          </button>
         </div>
       </div>
 
@@ -178,6 +191,58 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
             >
               この計画を適用する
             </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {pareto ? (
+        <div className="solver-result" role="status">
+          <p className="solver-status">
+            {!pareto.available
+              ? (pareto.reason ?? "案を出せませんでした。")
+              : pareto.points.length === 0
+                ? (pareto.reason ?? "条件をゆるめても人数は増えませんでした。")
+                : pareto.reached
+                  ? `目標に届く案が ${pareto.points.filter((point) => point.matched >= pareto.target).length} 件あります。`
+                  : "探索した範囲では目標に届きませんでした。"}
+          </p>
+          <p className="note">
+            探索: {pareto.evaluated}通り
+            {pareto.truncated ? "（上限に達したため打ち切り）" : ""}。コストは年齢1歳=1、年収100万円=1、身長5cm=1、婚姻歴の拡大=2、全国化=3。
+          </p>
+          {pareto.points.length > 0 ? (
+            <div className="table-scroll">
+              <table className="data-table text-first relax-table">
+                <thead>
+                  <tr>
+                    <th scope="col">変更の組み合わせ</th>
+                    <th scope="col">コスト</th>
+                    <th scope="col">人数</th>
+                    <th scope="col">母数</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pareto.points.map((point, index) => (
+                    <tr key={`pareto-${index}`}>
+                      <td data-label="変更の組み合わせ">
+                        <span className="scenario-conditions">
+                          {point.changes.join(" / ")}
+                        </span>
+                      </td>
+                      <td data-label="コスト">{point.cost}</td>
+                      <td data-label="人数">{formatEstimatedCount(point.matched)}人</td>
+                      <td data-label="母数">{point.changesBase ? "変わる" : "変わらない"}</td>
+                      <td data-label="操作">
+                        <button type="button" className="ghost-button" onClick={() => onApply(point.conditions)}>
+                          適用
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -233,7 +298,8 @@ export function AnalysisPanel({ dataset, conditions, onApply, onSave }: Props) {
 
       <p className="note">
         逆算は、いま選んでいる選択肢の範囲で1〜2段階だけ動かして探します。見つかった条件は「変更する条件が少ない順」に並べており、
-        候補どうしの優劣や結婚の可能性を示すものではありません。
+        候補どうしの優劣や結婚の可能性を示すものではありません。Pareto の表は、変更コストと人数の両方で「これ以上良くならない」案だけを、
+        安い順に並べています。年齢や地域を動かす案は推計の母数が変わるため「母数が変わる」と表示し、時系列比較の対象外です。
       </p>
     </ReportSection>
   );
