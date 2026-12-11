@@ -177,6 +177,8 @@ export const EN: Record<string, string> = {
   "本アプリは公的統計を基にした推計ツールです。特定の個人・属性を評価するものではなく、結婚や交際を保証するものでもありません。": "This app is an estimation tool based on official statistics. It does not evaluate individuals or groups, and it does not guarantee marriage or dating.",
   "特集: 条件別の推計を読む": "Guides: estimates by filter",
   "娯楽版: 出会える確率を試算する": "For fun: estimate your dating probability",
+  "他のアプリを見る": "See other apps",
+  "他のアプリを見る（新しいタブで開きます）": "See other apps (opens in a new tab)",
   "データ生成": "Data generated",
   "出会いの確率": "Dating probability",
   "この条件で、出会える確率を遊ぶ（Play版）": "Play the dating-probability game with these filters (Play version)",

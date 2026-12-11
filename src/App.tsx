@@ -585,6 +585,16 @@ export function App() {
           <a href="./guides/">{tr("特集: 条件別の推計を読む")} →</a>　
           <a href={playHref}>{tr("娯楽版: 出会える確率を試算する")} →</a>
         </p>
+        <p className="footer-meta">
+          <a
+            href="https://tonbiattack.github.io/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={tr("他のアプリを見る（新しいタブで開きます）")}
+          >
+            {tr("他のアプリを見る")} <span aria-hidden="true">↗</span>
+          </a>
+        </p>
       </footer>
     </div>
   );
