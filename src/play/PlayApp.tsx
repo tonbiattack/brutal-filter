@@ -731,6 +731,16 @@ export function PlayApp() {
           <p>
             <a href={mainUrl}>本編で、条件に合う人の数を詳しく見る →</a>
           </p>
+          <p>
+            <a
+              href="https://tonbiattack.github.io/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="他のアプリを見る（新しいタブで開きます）"
+            >
+              他のアプリを見る<span aria-hidden="true"> ↗</span>
+            </a>
+          </p>
         </footer>
       </main>
     </div>
